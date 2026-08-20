@@ -1504,7 +1504,7 @@ data_analysis_static_set_points_var_4 <- function(overwrite = FALSE,
     file = output,
     compress = "xz"
   )
-  
+
   invisible(results)
 }
 
