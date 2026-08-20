@@ -1,0 +1,14 @@
+---
+title: "Introduction"
+author: "Ivan Jacob Agaloos Pesigan"
+---
+
+<!-- Use rProject version when de-anonymized -->
+
+The R project `manEmotionMultipleTimescales` contains a collection of functions to setup personal R projects. For example, `manEmotionMultipleTimescales::BuildIgnore()` generates the `.Rbuildignore` for my personal R projects. 
+
+```{r}
+#| include: false
+library(manEmotionMultipleTimescales)
+library(printr)
+```

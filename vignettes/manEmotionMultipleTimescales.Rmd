@@ -1,0 +1,51 @@
+---
+title: "manEmotionMultipleTimescales: Person-Specific Continuous-Time Mediation Centrality in Affect Networks During Meditation Training: Multi-Timescale Reorganization and Implications for Mental and Physical Health"
+author: "Ivan Jacob Agaloos Pesigan"
+date: "`r Sys.Date()`"
+bibliography: "vignettes.bib"
+csl: https://raw.githubusercontent.com/citation-style-language/styles/master/apa.csl
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{manEmotionMultipleTimescales: Person-Specific Continuous-Time Mediation Centrality in Affect Networks During Meditation Training: Multi-Timescale Reorganization and Implications for Mental and Physical Health}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+<!-- README.md is generated from README.Rmd. Please edit that file -->
+
+```{r}
+#| include = FALSE
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.path = "man/figures/README-",
+  out.width = "100%"
+)
+```
+
+<!-- badges: start -->
+[![DOI](https://zenodo.org/badge/DOI/10.0000/0000000000.svg)](https://doi.org/10.0000/0000000000)
+<!-- badges: end -->
+
+## Description
+
+Research compendium for the manuscript
+Pesigan, I. J. A., et al. (In Preparation).
+Multi-Timescale Reorganization and Implications for Mental and Physical Health.
+https://doi.org/10.0000/0000000000
+
+## Installation
+
+You can install `manEmotionMultipleTimescales` from
+[GitHub](https://github.com/jeksterslab/manEmotionMultipleTimescales) with:
+
+```r
+if (!require("remotes")) install.packages("remotes")
+remotes::install_github("jeksterslab/manEmotionMultipleTimescales")
+```
+
+## More Information
+
+See
+[GitHub Pages](https://jeksterslab.github.io/manEmotionMultipleTimescales/index.html)
+for package documentation.
