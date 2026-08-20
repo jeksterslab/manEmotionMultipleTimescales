@@ -10,20 +10,28 @@
 
 data_analysis_daily <- function(overwrite = FALSE,
                                 support_min_fraction = 0.20) {
-  set.seed(42)
-
   root <- rprojroot::is_rstudio_project
-
-  output <- root$find_file(
-    ".setup",
-    "data-raw",
-    "emotion-data.Rds"
-  )
 
   raw_data <- root$find_file(
     ".setup",
     "data-raw",
     "daily.Rds"
+  )
+
+  if (!file.exists(raw_data)) {
+    message(
+      "Raw data file does not exist: ",
+      raw_data
+    )
+    return(invisible(NULL))
+  }
+
+  set.seed(42)
+
+  output <- root$find_file(
+    ".setup",
+    "data-raw",
+    "emotion-data.Rds"
   )
 
   required_derived_variables <- c(
@@ -66,14 +74,6 @@ data_analysis_daily <- function(overwrite = FALSE,
 
   if (!write) {
     return(invisible(readRDS(output)))
-  }
-
-  if (!file.exists(raw_data)) {
-    message(
-      "Raw data file does not exist: ",
-      raw_data
-    )
-    return(invisible(NULL))
   }
 
   cat("\ndata_analysis_daily\n")
@@ -751,8 +751,6 @@ set_point_run_multistart <- function(dynr_model,
 data_analysis_smooth_set_points_var_4 <- function(
   overwrite = FALSE,
   smooth_df = 3L,
-  smooth_reference_day = 0,
-  reference_window = 3,
   basis_parameterization = c("orthogonal", "raw"),
   knot_strategy = c("quantile", "equally_spaced"),
   support_min_fraction = 0.20,
@@ -773,10 +771,23 @@ data_analysis_smooth_set_points_var_4 <- function(
   verbose = TRUE,
   debug_flag = TRUE
 ) {
-  set.seed(start_seed)
-
   root <- rprojroot::is_rstudio_project
 
+  raw_data <- root$find_file(
+    ".setup",
+    "data-raw",
+    "daily.Rds"
+  )
+
+  if (!file.exists(raw_data)) {
+    message(
+      "Raw data file does not exist: ",
+      raw_data
+    )
+    return(invisible(NULL))
+  }
+
+  set.seed(start_seed)
 
   smooth_df <- as.integer(smooth_df)
   basis_parameterization <- match.arg(basis_parameterization)
@@ -805,22 +816,21 @@ data_analysis_smooth_set_points_var_4 <- function(
     )
   )
 
-  raw_data <- root$find_file(
+  emotion_daily <- root$find_file(
     ".setup",
     "data-raw",
     "emotion-data.Rds"
   )
 
-
-  if (!file.exists(raw_data)) {
+  if (!file.exists(emotion_daily)) {
     data_analysis_daily(
       overwrite = TRUE,
       support_min_fraction = support_min_fraction
     )
   }
 
-  if (!file.exists(raw_data)) {
-    stop("Processed data file not found: ", raw_data)
+  if (!file.exists(emotion_daily)) {
+    stop("Processed data file not found: ", emotion_daily)
   }
 
   write <- !file.exists(output) || overwrite
@@ -830,7 +840,7 @@ data_analysis_smooth_set_points_var_4 <- function(
 
     cache_matches <-
       identical(cached_results$model, "smooth_set_points_var_4") &&
-        identical(cached_results$analysis_version, "supported_orthogonal_multistart_v4") &&
+        identical(cached_results$analysis_version, "static_aligned_supported_smooth_v5") &&
         identical(cached_results$smooth_df, smooth_df) &&
         identical(
           cached_results$basis_parameterization,
@@ -869,7 +879,7 @@ data_analysis_smooth_set_points_var_4 <- function(
     OPENBLAS_NUM_THREADS = "1"
   )
 
-  data <- readRDS(raw_data)
+  data <- readRDS(emotion_daily)
 
   required_support_vars <- c(
     "ANALYSIS_ANY_OBS",
@@ -889,7 +899,7 @@ data_analysis_smooth_set_points_var_4 <- function(
       overwrite = TRUE,
       support_min_fraction = support_min_fraction
     )
-    data <- readRDS(raw_data)
+    data <- readRDS(emotion_daily)
   }
 
   required_vars <- c(
@@ -1051,13 +1061,6 @@ data_analysis_smooth_set_points_var_4 <- function(
     stop("The supported intervention-relative range is invalid.")
   }
 
-  if (
-    smooth_reference_day < supported_range[1] ||
-      smooth_reference_day > supported_range[2]
-  ) {
-    stop("smooth_reference_day must be inside the supported range.")
-  }
-
   relative_day <- data$INTERVENTION_RELATIVE_DAY
   lag_relative_day <- relative_day - 1
   spline_boundary_knots <- supported_range
@@ -1075,6 +1078,18 @@ data_analysis_smooth_set_points_var_4 <- function(
       !is.na(data$RELATIVE_DAY_SUPPORTED) &
       data$RELATIVE_DAY_SUPPORTED &
       is.finite(relative_day)
+
+  ## Center the smooth over the same analysis rows used by the model, after
+  ## any boundary clamping. This keeps kappa_j on the same interpretation as
+  ## in the static model: the population-average set point. The smooth then
+  ## represents only time-varying departures from that average.
+  basis_center_sample <-
+    data$ANALYSIS_ANY_OBS &
+      is.finite(relative_day)
+
+  if (sum(basis_center_sample) <= smooth_df) {
+    stop("Too few analysis rows are available to center the spline basis.")
+  }
 
   knot_days <- relative_day[basis_sample]
   knot_days <- knot_days[
@@ -1143,15 +1158,21 @@ data_analysis_smooth_set_points_var_4 <- function(
     )
   }
 
-  raw_reference <- as.numeric(
-    make_raw_spline_basis_uncentered(smooth_reference_day)
+  raw_spline_center <- colMeans(
+    make_raw_spline_basis_uncentered(
+      relative_day[basis_center_sample]
+    )
   )
+
+  if (any(!is.finite(raw_spline_center))) {
+    stop("The spline-basis centering constants are not finite.")
+  }
 
   make_raw_spline_basis <- function(x) {
     sweep(
       make_raw_spline_basis_uncentered(x),
       MARGIN = 2,
-      STATS = raw_reference,
+      STATS = raw_spline_center,
       FUN = "-"
     )
   }
@@ -1171,8 +1192,8 @@ data_analysis_smooth_set_points_var_4 <- function(
 
   ## Orthogonalization is an invertible reparameterization of the same spline
   ## space. The transformation is calculated on empirically supported observed
-  ## rows. Because the raw basis equals zero at day zero, the transformed basis
-  ## also equals zero at day zero.
+  ## rows. Because the raw basis has mean zero over the analysis rows, any
+  ## linear orthogonalization preserves that zero-mean constraint.
   basis_transformation <- diag(smooth_df)
   basis_gram_eigenvalues <- rep(NA_real_, smooth_df)
 
@@ -1208,6 +1229,20 @@ data_analysis_smooth_set_points_var_4 <- function(
   spline_current <- spline_current_raw %*% basis_transformation
   spline_lag <- spline_lag_raw %*% basis_transformation
 
+  basis_center_mean <- colMeans(
+    spline_current[basis_center_sample, , drop = FALSE]
+  )
+  max_abs_basis_center_mean <- max(abs(basis_center_mean))
+
+  if (max_abs_basis_center_mean > 1e-10) {
+    stop(
+      "Internal error: centered spline basis does not have mean zero; ",
+      "maximum absolute column mean = ",
+      signif(max_abs_basis_center_mean, 5),
+      "."
+    )
+  }
+
   spline_current_names <- paste0("SLOW_BASIS_", seq_len(smooth_df))
   spline_lag_names <- paste0("SLOW_BASIS_LAG_", seq_len(smooth_df))
 
@@ -1234,24 +1269,24 @@ data_analysis_smooth_set_points_var_4 <- function(
   )
 
   ## ---------------------------------------------------------------------------
-  ## Starting values for the population smooth and between-person covariance
+  ## Starting values: identical to the static set-point model
+  ##
+  ## The additional smooth coefficients start at zero. Therefore the first
+  ## smooth-model start is exactly the static model embedded within the smooth
+  ## model, with the same kappa_j and between-person covariance starts.
   ## ---------------------------------------------------------------------------
   pid_levels <- unique(data$PID)
   pid_character <- as.character(data$PID)
 
-  participant_mean <- function(x) {
-    ave(
-      x,
-      pid_character,
-      FUN = function(z) {
-        if (all(is.na(z))) {
-          rep(NA_real_, length(z))
-        } else {
-          rep(mean(z, na.rm = TRUE), length(z))
-        }
-      }
+  participant_means <- matrix(
+    NA_real_,
+    nrow = length(pid_levels),
+    ncol = k,
+    dimnames = list(
+      PID = as.character(pid_levels),
+      variable = observed
     )
-  }
+  )
 
   kappa_start <- setNames(rep(NA_real_, k), observed)
 
@@ -1265,86 +1300,22 @@ data_analysis_smooth_set_points_var_4 <- function(
     )
   )
 
-  reference_values_by_person <- matrix(
-    NA_real_,
-    nrow = length(pid_levels),
-    ncol = k,
-    dimnames = list(
-      PID = as.character(pid_levels),
-      variable = observed
-    )
-  )
-
-  in_reference_window <-
-    abs(relative_day - smooth_reference_day) <= reference_window
-
-  finite_spline_rows <- apply(
-    spline_current,
-    MARGIN = 1,
-    FUN = function(z) all(is.finite(z))
-  )
-
   for (j in seq_len(k)) {
     y <- data[[observed[j]]]
+    kappa_start[j] <- mean(y, na.rm = TRUE)
 
-    reference_mean <- mean(y[in_reference_window], na.rm = TRUE)
-
-    if (!is.finite(reference_mean)) {
-      reference_mean <- mean(y, na.rm = TRUE)
-    }
-
-    if (!is.finite(reference_mean)) {
+    if (!is.finite(kappa_start[j])) {
       stop("No finite values are available for ", observed[j], ".")
     }
 
-    kappa_start[j] <- reference_mean
-
-    y_person_centered <- y - participant_mean(y)
-    complete_smooth <-
-      is.finite(y_person_centered) &
-        finite_spline_rows &
-        basis_sample
-
-    if (sum(complete_smooth) > smooth_df) {
-      smooth_fit <- lm.fit(
-        x = spline_current[complete_smooth, , drop = FALSE],
-        y = y_person_centered[complete_smooth]
-      )
-
-      smooth_coef <- as.numeric(smooth_fit$coefficients)
-      smooth_coef[!is.finite(smooth_coef)] <- 0
-      gamma_start[j, ] <- smooth_coef
-    }
-
-    reference_by_pid <- tapply(
-      y[in_reference_window],
-      pid_character[in_reference_window],
-      mean,
-      na.rm = TRUE
-    )
-
-    overall_by_pid <- tapply(
-      y,
-      pid_character,
-      mean,
-      na.rm = TRUE
-    )
-
-    person_values <- unname(
-      reference_by_pid[as.character(pid_levels)]
-    )
-    fallback_values <- unname(
-      overall_by_pid[as.character(pid_levels)]
-    )
-
-    person_values[!is.finite(person_values)] <-
-      fallback_values[!is.finite(person_values)]
-    person_values[!is.finite(person_values)] <- reference_mean
-    reference_values_by_person[, j] <- person_values
+    by_pid <- tapply(y, pid_character, mean, na.rm = TRUE)
+    values <- unname(by_pid[as.character(pid_levels)])
+    values[!is.finite(values)] <- kappa_start[j]
+    participant_means[, j] <- values
   }
 
   random_intercept_cov_start <- cov(
-    reference_values_by_person,
+    participant_means,
     use = "pairwise.complete.obs"
   )
 
@@ -1477,6 +1448,10 @@ data_analysis_smooth_set_points_var_4 <- function(
   ## eta_i,t = mu_i(t) + B [eta_i,t-1 - mu_i(t-1)] + epsilon_i,t
   ## mu_ij(t) = kappa_j + u_ij + sum_m gamma_jm b_m(r_it)
   ## u_i,t = u_i,t-1
+  ##
+  ## The spline basis has mean zero over the analysis rows, so kappa_j retains
+  ## the static-model interpretation. Setting every gamma_jm = 0 recovers the
+  ## static set-point model exactly.
   ## ---------------------------------------------------------------------------
   all_beta <- unlist(
     lapply(
@@ -1849,6 +1824,8 @@ data_analysis_smooth_set_points_var_4 <- function(
     setNames(rep(0, k), observed)
   }
 
+  kappa_original_scale <- kappa_hat + centering_shift
+
   population_set_point_original_scale <- sweep(
     population_set_point_matrix,
     MARGIN = 2,
@@ -1974,9 +1951,9 @@ data_analysis_smooth_set_points_var_4 <- function(
 
   results <- list(
     model = "smooth_set_points_var_4",
-    analysis_version = "supported_orthogonal_multistart_v4",
+    analysis_version = "static_aligned_supported_smooth_v5",
     set_point_parameterization =
-      "natural_cubic_spline_plus_participant_constant",
+      "participant_constant_latent_states_plus_mean_zero_smooth",
     set_point_equation =
       "mu_ij(t) = kappa_j + u_ij + sum_m gamma_jm b_m(r_it); u_i,t = u_i,t-1",
     fast_process_equation =
@@ -2037,8 +2014,7 @@ data_analysis_smooth_set_points_var_4 <- function(
     grand_means = grand_means,
     variable_order = setNames(seq_along(observed), observed),
     smooth_df = smooth_df,
-    smooth_reference_day = smooth_reference_day,
-    reference_window = reference_window,
+    smooth_basis_centering = "mean_zero_over_analysis_rows_after_clamping",
     support_min_fraction = support_min_fraction,
     supported_relative_day_range = supported_range,
     support_table = support_table,
@@ -2047,7 +2023,10 @@ data_analysis_smooth_set_points_var_4 <- function(
     knot_strategy_used = knot_strategy_used,
     spline_internal_knots = spline_internal_knots,
     spline_boundary_knots = spline_boundary_knots,
-    raw_spline_reference = raw_reference,
+    raw_spline_center = raw_spline_center,
+    basis_center_sample_size = sum(basis_center_sample),
+    basis_center_mean = basis_center_mean,
+    max_abs_basis_center_mean = max_abs_basis_center_mean,
     basis_parameterization = basis_parameterization,
     basis_transformation = basis_transformation,
     basis_gram_eigenvalues = basis_gram_eigenvalues,
@@ -2068,10 +2047,11 @@ data_analysis_smooth_set_points_var_4 <- function(
     dynamics_formula = c(eta_formula, set_point_state_formula),
     fast_cov_names = fast_cov_names,
     random_intercept_cov_names = random_intercept_cov_names,
+    participant_means = participant_means,
     random_intercept_cov_start = random_intercept_cov_start,
-    reference_values_by_person = reference_values_by_person,
     B_hat = B_hat,
     kappa_hat = kappa_hat,
+    kappa_original_scale = kappa_original_scale,
     gamma_model_hat = gamma_model_hat,
     gamma_raw_hat = gamma_raw_hat,
     eigen_B = eigen_B,

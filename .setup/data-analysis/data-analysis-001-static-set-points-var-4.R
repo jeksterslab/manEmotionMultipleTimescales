@@ -10,20 +10,28 @@
 
 data_analysis_daily <- function(overwrite = FALSE,
                                 support_min_fraction = 0.20) {
-  set.seed(42)
-
   root <- rprojroot::is_rstudio_project
-
-  output <- root$find_file(
-    ".setup",
-    "data-raw",
-    "emotion-data.Rds"
-  )
 
   raw_data <- root$find_file(
     ".setup",
     "data-raw",
     "daily.Rds"
+  )
+
+  if (!file.exists(raw_data)) {
+    message(
+      "Raw data file does not exist: ",
+      raw_data
+    )
+    return(invisible(NULL))
+  }
+
+  set.seed(42)
+
+  output <- root$find_file(
+    ".setup",
+    "data-raw",
+    "emotion-data.Rds"
   )
 
   required_derived_variables <- c(
@@ -66,14 +74,6 @@ data_analysis_daily <- function(overwrite = FALSE,
 
   if (!write) {
     return(invisible(readRDS(output)))
-  }
-
-  if (!file.exists(raw_data)) {
-    message(
-      "Raw data file does not exist: ",
-      raw_data
-    )
-    return(invisible(NULL))
   }
 
   cat("\ndata_analysis_daily\n")
@@ -764,10 +764,23 @@ data_analysis_static_set_points_var_4 <- function(overwrite = FALSE,
                                                   replication_tolerance = 1e-4,
                                                   verbose = TRUE,
                                                   debug_flag = TRUE) {
-  set.seed(start_seed)
-
   root <- rprojroot::is_rstudio_project
 
+  raw_data <- root$find_file(
+    ".setup",
+    "data-raw",
+    "daily.Rds"
+  )
+
+  if (!file.exists(raw_data)) {
+    message(
+      "Raw data file does not exist: ",
+      raw_data
+    )
+    return(invisible(NULL))
+  }
+
+  set.seed(start_seed)
 
   output <- root$find_file(
     ".setup",
@@ -775,18 +788,18 @@ data_analysis_static_set_points_var_4 <- function(overwrite = FALSE,
     "emotion-static-set-points-var-4-diagnostics.Rds"
   )
 
-  raw_data <- root$find_file(
+  emotion_daily <- root$find_file(
     ".setup",
     "data-raw",
     "emotion-data.Rds"
   )
 
-  if (!file.exists(raw_data)) {
+  if (!file.exists(emotion_daily)) {
     data_analysis_daily(overwrite = TRUE)
   }
 
-  if (!file.exists(raw_data)) {
-    stop("Processed data file not found: ", raw_data)
+  if (!file.exists(emotion_daily)) {
+    stop("Processed data file not found: ", emotion_daily)
   }
 
   write <- !file.exists(output) || overwrite
@@ -821,7 +834,7 @@ data_analysis_static_set_points_var_4 <- function(overwrite = FALSE,
     OPENBLAS_NUM_THREADS = "1"
   )
 
-  data <- readRDS(raw_data)
+  data <- readRDS(emotion_daily)
 
   required_vars <- c(
     "PID",
@@ -1491,7 +1504,7 @@ data_analysis_static_set_points_var_4 <- function(overwrite = FALSE,
     file = output,
     compress = "xz"
   )
-
+  
   invisible(results)
 }
 

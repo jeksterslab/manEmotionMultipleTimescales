@@ -8,20 +8,28 @@
 
 data_analysis_daily <- function(overwrite = FALSE,
                                 support_min_fraction = 0.20) {
-  set.seed(42)
-
   root <- rprojroot::is_rstudio_project
-
-  output <- root$find_file(
-    ".setup",
-    "data-raw",
-    "emotion-data.Rds"
-  )
 
   raw_data <- root$find_file(
     ".setup",
     "data-raw",
     "daily.Rds"
+  )
+
+  if (!file.exists(raw_data)) {
+    message(
+      "Raw data file does not exist: ",
+      raw_data
+    )
+    return(invisible(NULL))
+  }
+
+  set.seed(42)
+
+  output <- root$find_file(
+    ".setup",
+    "data-raw",
+    "emotion-data.Rds"
   )
 
   required_derived_variables <- c(
@@ -64,14 +72,6 @@ data_analysis_daily <- function(overwrite = FALSE,
 
   if (!write) {
     return(invisible(readRDS(output)))
-  }
-
-  if (!file.exists(raw_data)) {
-    message(
-      "Raw data file does not exist: ",
-      raw_data
-    )
-    return(invisible(NULL))
   }
 
   cat("\ndata_analysis_daily\n")
