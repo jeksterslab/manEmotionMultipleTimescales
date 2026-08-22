@@ -1,5 +1,17 @@
 data_analysis_static_set_points <- function() {
   root <- rprojroot::is_rstudio_project
+
+  raw_data <- root$find_file(
+    ".setup",
+    "data-raw",
+    "daily.Rds"
+  )
+
+  if (!file.exists(raw_data)) {
+    message("Raw data file does not exist: ", raw_data)
+    return(invisible(NULL))
+  }
+
   source(
     root$find_file(
       ".setup",
