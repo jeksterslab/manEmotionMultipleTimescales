@@ -13,3 +13,17 @@ template:
     base_font: {google: "Roboto"}
     heading_font: {google: "Roboto Slab"}
     code_font: {google: "JetBrains Mono"}
+
+articles:
+- title: manEmotionMultipleTimescales
+  contents:
+  - manEmotionMultipleTimescales
+- title: Scripts for the Data Analysis
+  contents:
+  - emotion-scripts
+- title: Containers
+  contents:
+  - containers
+- title: Session
+  contents:
+  - session
