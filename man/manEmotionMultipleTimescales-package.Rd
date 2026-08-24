@@ -13,7 +13,7 @@ Useful links:
 \itemize{
   \item \url{https://github.com/jeksterslab/manEmotionMultipleTimescales}
   \item \url{https://jeksterslab.github.io/manEmotionMultipleTimescales/}
-  \item \url{https://osf.io/uenr7/}
+  \item \url{https://osf.io/scj4m/}
   \item \doi{10.0000/0000000000}
   \item Report bugs at \url{https://github.com/jeksterslab/manEmotionMultipleTimescales/issues}
 }
