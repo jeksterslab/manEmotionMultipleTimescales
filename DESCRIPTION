@@ -12,7 +12,7 @@ Description: Research compendium for the manuscript
     Person-Specific Continuous-Time Mediation Centrality in Affect Networks During Meditation Training: Multi-Timescale Reorganization and Implications for Mental and Physical Health.
     <doi:10.0000/0000000000>.
 URL: https://github.com/jeksterslab/manEmotionMultipleTimescales, https://jeksterslab.github.io/manEmotionMultipleTimescales/,
-    https://osf.io/uenr7/, https://doi.org/10.0000/0000000000
+    https://osf.io/scj4m/, https://doi.org/10.0000/0000000000
 BugReports: https://github.com/jeksterslab/manEmotionMultipleTimescales/issues
 License: MIT + file LICENSE
 Encoding: UTF-8
@@ -24,4 +24,3 @@ Suggests:
     knitr,
     rmarkdown,
     testthat
-Config/roxygen2/version: 8.1.0
