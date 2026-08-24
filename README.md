@@ -13,22 +13,23 @@ Ivan Jacob Agaloos Pesigan
 ## Description
 
 Research compendium for the manuscript Pesigan, I. J. A., et al. (In
-Preparation). Multi-Timescale Reorganization and Implications for Mental
-and Physical Health. <https://doi.org/10.0000/0000000000>
+Preparation). Fast Fluctuations, Phase-Specific Set Points: A
+State-Space Model of Informal Meditation Practice, Daily Emotions, and
+Social Integration. <https://doi.org/10.0000/0000000000>
 
-## Installation
+## Scripts for the Data Analysis
 
-You can install `manEmotionMultipleTimescales` from
-[GitHub](https://github.com/jeksterslab/manEmotionMultipleTimescales)
-with:
+Analysis scripts are available in
+<https://jeksterslab.github.io/manEmotionMultipleTimescales/articles/emotion-scripts.html>
 
-``` r
-if (!require("remotes")) install.packages("remotes")
-remotes::install_github("jeksterslab/manEmotionMultipleTimescales")
-```
+## Containers
+
+See
+[Containers](https://jeksterslab.github.io/manEmotionMultipleTimescales/articles/containers.html)
+for containerized versions of the packages used.
 
 ## More Information
 
 See [GitHub
 Pages](https://jeksterslab.github.io/manEmotionMultipleTimescales/index.html)
-for package documentation.
+for project documentation.
