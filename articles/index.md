@@ -2,11 +2,10 @@
 
 ### manEmotionMultipleTimescales
 
-- [manEmotionMultipleTimescales: Person-Specific Continuous-Time
-  Mediation Centrality in Affect Networks During Meditation Training:
-  Multi-Timescale Reorganization and Implications for Mental and
-  Physical
-  Health](https://github.com/jeksterslab/manEmotionMultipleTimescales/articles/manEmotionMultipleTimescales.md):
+- [manEmotionMultipleTimescales: Fast Fluctuations, Phase-Specific Set
+  Points: A State-Space Model of Informal Meditation Practice, Daily
+  Emotions, and Social
+  Integration](https://github.com/jeksterslab/manEmotionMultipleTimescales/articles/manEmotionMultipleTimescales.md):
 
 ### Scripts for the Data Analysis
 
