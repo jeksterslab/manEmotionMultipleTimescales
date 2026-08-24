@@ -14,7 +14,7 @@ Useful links:
 
 - <https://jeksterslab.github.io/manEmotionMultipleTimescales/>
 
-- <https://osf.io/uenr7/>
+- <https://osf.io/scj4m/>
 
 - [doi:10.0000/0000000000](https://doi.org/10.0000/0000000000)
 

@@ -40,7 +40,3 @@ Open `http://localhost:8787` on your web browser to launch
 
 - username: rstudio
 - password: yourpassword
-
-> **NOTE**: `Mplus` is closed-source and proprietary software, so it
-> cannot be included in publicly available containers. Consequently,
-> some functions that require `Mplus` will not work in these containers.
