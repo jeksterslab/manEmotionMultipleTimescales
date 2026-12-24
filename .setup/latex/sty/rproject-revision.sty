@@ -1,0 +1,47 @@
+% rproject-revision.sty: tracked changes and the page numbers of a response
+% letter. Written by rProject (Template()); change it there.
+%
+% Manuscript: \usepackage[clean]{.setup/latex/sty/rproject-revision}
+%   (changes accepted, the added text in blue) or [tracked] (the default).
+%   \revlabel{<key>} writes <key>,<page> to <jobname>-revpages.csv.
+% Letter: \usepackage[letter]{.setup/latex/sty/rproject-revision}.
+%   \pg{<key>} prints the page and \pp{<key>} "p. <page>", from the
+%   definitions that texHelper's .RevisionPagesTex() writes.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{rproject-revision}[2026/12/11 rProject revision support]
+
+\newif\ifrevclean
+\newif\ifrevletter
+\DeclareOption{clean}{\revcleantrue}
+\DeclareOption{tracked}{\revcleanfalse}
+\DeclareOption{letter}{\revlettertrue}
+\DeclareOption*{\PackageError{rproject-revision}%
+  {Unknown option `\CurrentOption'}{Use clean, tracked, or letter.}}
+\ProcessOptions\relax
+
+\RequirePackage{todonotes}
+
+\ifrevletter
+  \newcommand{\pg}[1]{\@ifundefined{revpage@#1}{??}{\@nameuse{revpage@#1}}}
+  \newcommand{\pp}[1]{p.~\pg{#1}}
+\else
+  \RequirePackage{changes}
+  % the option `final' of changes 4.2.1 fails on \textit and \boldsymbol
+  % inside \added, so the clean view redefines the commands
+  \ifrevclean
+    \renewcommand{\added}[2][]{\begingroup\color{blue}\relax#2\endgroup}
+    \renewcommand{\deleted}[2][]{\ignorespaces}
+    \renewcommand{\replaced}[3][]{\begingroup\color{blue}\relax#2\endgroup}
+  \fi
+  \newwrite\revpages
+  \immediate\openout\revpages=\jobname-revpages.csv
+  \immediate\write\revpages{view,\ifrevclean clean\else tracked\fi}
+  % \write waits for the shipout, when \thepage is right; \leavevmode only
+  % in outer vertical mode, so that a float stays vertical
+  \DeclareRobustCommand{\revlabel}[1]{%
+    \ifvmode\ifinner\else\leavevmode\fi\fi
+    \write\revpages{#1,\thepage}%
+  }
+\fi
+
+\endinput

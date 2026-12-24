@@ -1,0 +1,161 @@
+---
+title: "Scripts for the Data Analysis"
+author: "Ivan Jacob Agaloos Pesigan"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Scripts for the Data Analysis}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+This vignette shows the scripts of the analyses reported in the manuscript, in the order in which they run: the model with one set point over the study (static) and the model with three set points, one for each study phase; and the scripts that produce the descriptive statistics, the derived quantities, the figures, and the supplemental tables. The scripts are in `.setup/data-analysis/`. Each script on this page is read from its file when the page is built, so the page shows the code as it was run. The scripts are shown, not run, and the page reports no results.
+
+```{r}
+#| include = FALSE
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  eval = FALSE
+)
+root <- rprojroot::is_rstudio_project
+Script <- function(x) {
+  file <- root$find_file(".setup", "data-analysis", x)
+  if (file.exists(file)) {
+    readLines(con = file, warn = FALSE)
+  } else {
+    paste0("# ", x, " is not in this copy of the repository.")
+  }
+}
+```
+
+## Model
+
+The model separates slower changes in participants' typical levels from faster day-to-day deviations around those levels. For person $i$ on day $t$,
+
+\begin{equation}
+  \mathbf{y}_{i,t} = \boldsymbol{\mu}_{i,t} + \mathbf{z}_{i,t} + \mathbf{e}_{i,t},
+\end{equation}
+
+where the study-phase set point is
+
+\begin{equation}
+  \boldsymbol{\mu}_{i,t} = \boldsymbol{\kappa} + \mathbf{u}_{i} + \boldsymbol{\delta}_{I} I_{i,t} + \boldsymbol{\delta}_{P} P_{i,t},
+\end{equation}
+
+and the daily deviations follow
+
+\begin{equation}
+  \mathbf{z}_{i,t} = \mathbf{B}\mathbf{z}_{i,t-1} + \boldsymbol{\varepsilon}_{i,t}.
+\end{equation}
+
+Here $\boldsymbol{\kappa}$ holds the population-average pre-intervention set points, $\mathbf{u}_{i}$ the stable between-person differences, $\boldsymbol{\delta}_{I}$ and $\boldsymbol{\delta}_{P}$ the shifts in set points during and after the training, and $\mathbf{B}$ the one-day autoregressive and cross-regressive coefficients. The static model sets both shifts to zero. The four variables are positive emotions, negative emotions, informal meditation practice, and social integration.
+
+## Data and Results
+
+The daily data of the parent study are not distributed publicly. The scripts read them from `.setup/data-private/daily.Rds`, and each script stops with a message, not an error, when that file or the output of an earlier script is missing. Results are written as small files, one folder per model, under `.setup/data-analysis/results/` (`static/`, `phase/`, and `derived/`). Run the scripts from the project root, inside the project's container (see the Containers article).
+
+The scripts run in the order of their numbers. Scripts `001` and `003` fit the models and take the longest. The other scripts fit nothing: they read the data or the saved results.
+
+| Script | Reads | Writes |
+|:--|:--|:--|
+| `000` set-point family | the daily data | the analysis data; defines the functions the other scripts call |
+| `results-io` | | defines the functions that write and read the result files |
+| `001` static model | the daily data | `results/static/` |
+| `003` study-phase model | the daily data | `results/phase/` |
+| `005` schedule descriptives | the daily data | the lengths of the study phases |
+| `010` schedule checks | the daily data and the analysis data | person-days by study phase, checks of the study-phase coding, sample and measure descriptives, and the figure of the reporting schedule (`results/derived/`) |
+| `006` derived quantities | `results/static/`, `results/phase/` | the comparison of the static and study-phase models, covariances and correlations with intervals, impulse responses and half-lives, the variance decomposition, and the adjusted *p* values (`results/derived/`) |
+| `007` impulse-response figure | `results/derived/` | the impulse-response figure |
+| `008` supplemental tables | `results/derived/` | the tables of the supplement |
+
+In the file names and in the code, "phase-specific" is the study-phase model.
+
+## Study-Phase Set-Point Model
+
+`.setup/data-analysis/data-analysis-003-phase-specific-set-points-var-4-manuscript-aligned.R`
+
+Fits the model the manuscript reports: set points that differ across the pre-intervention, intervention, and post-intervention study phases. The script calls the shared implementation.
+
+```{r}
+#| label = "study-phase", code = Script("data-analysis-003-phase-specific-set-points-var-4-manuscript-aligned.R")
+```
+
+## Static Set-Point Model
+
+`.setup/data-analysis/data-analysis-001-static-set-points-var-4-manuscript-aligned.R`
+
+Fits the model with set points that are constant over the study.
+
+```{r}
+#| label = "static", code = Script("data-analysis-001-static-set-points-var-4-manuscript-aligned.R")
+```
+
+## Schedule Descriptives
+
+`.setup/data-analysis/data-analysis-005-revision-schedule-descriptives.R`
+
+Computes the lengths of the study phases from the study-phase coding of the analysis.
+
+```{r}
+#| label = "schedule-descriptives", code = Script("data-analysis-005-revision-schedule-descriptives.R")
+```
+
+## Schedule Checks
+
+`.setup/data-analysis/data-analysis-010-revision-schedule-checks.R`
+
+Counts scheduled and observed person-days and participants by study phase, checks the study-phase indicators against the observed variables, computes the sample and measure descriptives reported in the Method (including multilevel coefficient alpha), and draws the figure of the reporting schedule in the supplement. It writes aggregate results only.
+
+```{r}
+#| label = "schedule-checks", code = Script("data-analysis-010-revision-schedule-checks.R")
+```
+
+## Derived Quantities
+
+`.setup/data-analysis/data-analysis-006-revision-derived-quantities.R`
+
+Fits no model. From the saved static and study-phase fits it computes the likelihood-ratio comparison, the between-person and innovation covariances and correlations with intervals, Monte Carlo impulse responses and half-lives, the variance decomposition by variable, and Wald *p* values with the Benjamini--Hochberg adjustment across the cross-regressive paths. The Monte Carlo draws use the Cholesky factor of the parameter covariance matrix, so a seed gives the same draws on any machine.
+
+```{r}
+#| label = "derived", code = Script("data-analysis-006-revision-derived-quantities.R")
+```
+
+## Impulse-Response Figure
+
+`.setup/data-analysis/data-analysis-007-impulse-response-figure.R`
+
+Draws the response over the following days to a deviation of one scale point in the predictor, with 95% Monte Carlo bands, from the output of the derived-quantities script.
+
+```{r}
+#| label = "impulse-response", code = Script("data-analysis-007-impulse-response-figure.R")
+```
+
+## Supplemental Tables
+
+`.setup/data-analysis/data-analysis-008-supplement-tables.R`
+
+Writes the tables of the supplement as a LaTeX fragment from the derived quantities.
+
+```{r}
+#| label = "supplement-tables", code = Script("data-analysis-008-supplement-tables.R")
+```
+
+## Shared Implementation
+
+`.setup/data-analysis/data-analysis-000-set-point-family-manuscript-aligned.R`
+
+Defines everything the fitting scripts call: data preparation, the two model specifications in `dynr`, estimation from five starting values, the Hessian and diagnostics, and the result files.
+
+```{r}
+#| label = "family", code = Script("data-analysis-000-set-point-family-manuscript-aligned.R")
+```
+
+## Result Files
+
+`.setup/data-analysis/data-analysis-results-io.R`
+
+Defines the functions that write and read the small result files, one folder per model.
+
+```{r}
+#| label = "results-io", code = Script("data-analysis-results-io.R")
+```

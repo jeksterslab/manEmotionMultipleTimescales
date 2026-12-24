@@ -8,16 +8,17 @@ message: 'To cite package "manEmotionMultipleTimescales" in publications use:'
 type: software
 license: MIT
 title: 'manEmotionMultipleTimescales: Emotion Multiple Time Scales'
-version: 0.9.6
+version: 0.9.2
 doi: 10.0000/0000000000
 identifiers:
 - type: url
   value: https://osf.io/scj4m/
 - type: url
   value: https://doi.org/10.0000/0000000000
-abstract: 'Research compendium for the manuscript Pesigan, I. J. A., et al. (In Preparation).
-  Fast Fluctuations, Phase-Specific Set Points: A State-Space Model of Informal Meditation
-  Practice, Daily Emotions, and Social Integration. <https://doi.org/10.0000/0000000000>.'
+abstract: 'Research compendium for the manuscript Pesigan, I. J. A., Fisher, Z., Russell,
+  M. A., Fredrickson, B. L., & Chow, S.-M. (In Preparation). Fast Fluctuations Around
+  Changing Set Points: A State-Space Model of Informal Meditation Practice, Daily
+  Emotions, and Social Integration. <https://doi.org/10.0000/0000000000>.'
 authors:
 - family-names: Pesigan
   given-names: Ivan Jacob Agaloos
@@ -25,16 +26,31 @@ authors:
   orcid: https://orcid.org/0000-0003-4818-8420
 preferred-citation:
   type: article
-  title: Emotion Multiple Time Scales
+  title: 'Fast Fluctuations Around Changing Set Points: A State-Space Model of Informal
+    Meditation Practice, Daily Emotions, and Social Integration'
   authors:
   - family-names: Pesigan
     given-names: Ivan Jacob Agaloos
     email: r.jeksterslab@gmail.com
     orcid: https://orcid.org/0000-0003-4818-8420
+  - family-names: Fisher
+    given-names: Zachary
+    orcid: https://orcid.org/0000-0003-2744-5141
+  - family-names: Russell
+    given-names: Michael A.
+    email: mar60@psu.edu
+    orcid: https://orcid.org/0000-0002-3956-604X
+  - family-names: Fredrickson
+    given-names: Barbara L.
+    orcid: https://orcid.org/0000-0002-3890-2646
+  - family-names: Chow
+    given-names: Sy-Miin
+    email: quc16@psu.edu
+    orcid: https://orcid.org/0000-0003-1938-027X
   year: '2026'
   doi: 10.0000/0000000000
   journal: JOURNAL_TITLE_HERE
-  notes: R package version 0.9.6
+  notes: R package version 0.9.2
 repository-code: https://github.com/jeksterslab/manEmotionMultipleTimescales
 url: https://jeksterslab.github.io/manEmotionMultipleTimescales/
 contact:

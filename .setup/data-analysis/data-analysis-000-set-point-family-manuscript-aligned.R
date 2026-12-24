@@ -1,7 +1,7 @@
 ## ---------------------------------------------------------------------------
 ## Manuscript-aligned set-point model family
 ##
-## This file implements three models that differ ONLY in the slow set-point
+## This file implements two models that differ ONLY in the slow set-point
 ## function while sharing the same latent-state parameterization, initial
 ## condition, fast VAR(1), innovation covariance, between-person set-point
 ## covariance, measurement-error variance, optimization strategy, and
@@ -22,7 +22,6 @@
 ## where mu_i,t differs by slow model:
 ##   static: mu_i,t = kappa + u_i
 ##   phase : mu_i,t = kappa + u_i + delta_I I_i,t + delta_P P_i,t
-##   smooth: mu_i,t = kappa + u_i + Gamma b(r_i,t)
 ##
 ## This z-state parameterization is algebraically equivalent to
 ##   eta_i,t = mu_i,t + B [eta_i,t-1 - mu_i,t-1] + epsilon_i,t
@@ -34,8 +33,17 @@
 ##   E(u_i) = 0
 ##   Var(u_i) = Sigma_u (freely estimated)
 ##
-## Run from the project root so rprojroot can locate .setup/data-raw/daily.Rds.
+## Run from the project root so rprojroot can locate .setup/data-private/daily.Rds.
+##
+## Results are saved in small files by kind under .setup/data-analysis/results/<model>/
+## (see data-analysis-results-io.R and .setup/ai/specs/2026-11-13-modular-results.md).
 ## ---------------------------------------------------------------------------
+
+source(
+  rprojroot::is_rstudio_project$find_file(
+    ".setup", "data-analysis", "data-analysis-results-io.R"
+  )
+)
 
 ## ---------------------------------------------------------------------------
 ## Preprocessing
@@ -47,7 +55,7 @@ data_analysis_daily <- function(overwrite = FALSE,
 
   raw_data <- root$find_file(
     ".setup",
-    "data-raw",
+    "data-private",
     "daily.Rds"
   )
 
@@ -58,7 +66,7 @@ data_analysis_daily <- function(overwrite = FALSE,
 
   output <- root$find_file(
     ".setup",
-    "data-raw",
+    "data-private",
     "emotion-data.Rds"
   )
 
@@ -95,7 +103,7 @@ data_analysis_daily <- function(overwrite = FALSE,
 
     write <-
       !all(required_derived_variables %in% names(cached_data)) ||
-        !identical(cached_version, "smooth_set_points_supported_range_v2") ||
+        !identical(cached_version, "set_points_supported_range_v2") ||
         !isTRUE(all.equal(cached_fraction, support_min_fraction))
   }
 
@@ -319,7 +327,7 @@ data_analysis_daily <- function(overwrite = FALSE,
     support_table$SUPPORTED_CONTIGUOUS_RANGE[support_match]
 
   attr(data, "emotion_data_version") <-
-    "smooth_set_points_supported_range_v2"
+    "set_points_supported_range_v2"
   attr(data, "analysis_variables") <- analysis_variables
   attr(data, "support_min_fraction") <- support_min_fraction
   attr(data, "relative_day_support_table") <- support_table
@@ -767,15 +775,11 @@ set_point_linear_combination <- function(estimates,
 ## ---------------------------------------------------------------------------
 
 data_analysis_set_points_var_4 <- function(
-  slow_model = c("phase", "static", "smooth"),
+  slow_model = c("phase", "static"),
   overwrite = FALSE,
-  smooth_df = 3L,
-  basis_parameterization = c("orthogonal", "raw"),
-  knot_strategy = c("quantile", "equally_spaced"),
-  support_min_fraction = 0.20,
-  clamp_to_supported_range = TRUE,
   initial_deviation_variance = 1e-6,
   measurement_error_variance = 1e-4,
+  result_tag = NULL,
   beta_ar_start = 0.20,
   beta_cr_start = 0.00,
   process_var_start = 0.20,
@@ -792,8 +796,6 @@ data_analysis_set_points_var_4 <- function(
   debug_flag = TRUE
 ) {
   slow_model <- match.arg(slow_model)
-  basis_parameterization <- match.arg(basis_parameterization)
-  knot_strategy <- match.arg(knot_strategy)
 
   if (
     length(initial_deviation_variance) != 1L ||
@@ -812,47 +814,33 @@ data_analysis_set_points_var_4 <- function(
   }
 
   root <- rprojroot::is_rstudio_project
-  raw_data <- root$find_file(".setup", "data-raw", "daily.Rds")
+  raw_data <- root$find_file(".setup", "data-private", "daily.Rds")
 
   if (!file.exists(raw_data)) {
     message("Raw data file does not exist: ", raw_data)
     return(invisible(NULL))
   }
 
-  data_analysis_daily(
-    overwrite = FALSE,
-    support_min_fraction = support_min_fraction
-  )
+  data_analysis_daily(overwrite = FALSE)
 
-  emotion_daily <- root$find_file(".setup", "data-raw", "emotion-data.Rds")
+  emotion_daily <- root$find_file(".setup", "data-private", "emotion-data.Rds")
 
   if (!file.exists(emotion_daily)) {
     stop("Processed data file not found: ", emotion_daily)
   }
 
-  output <- switch(slow_model,
-    static = root$find_file(
-      ".setup", "data-raw",
-      "emotion-static-set-points-var-4-manuscript-aligned.Rds"
-    ),
-    phase = root$find_file(
-      ".setup", "data-raw",
-      "emotion-phase-specific-set-points-var-4-manuscript-aligned.Rds"
-    ),
-    smooth = root$find_file(
-      ".setup", "data-raw",
-      sprintf(
-        "emotion-smooth-set-points-var-4-df-%d-%s-manuscript-aligned.Rds",
-        as.integer(smooth_df),
-        basis_parameterization
-      )
-    )
-  )
+  tag <- set_point_result_tag(slow_model = slow_model)
+  ## A sensitivity fit (for example another initial condition) is saved under its
+  ## own folder so that it never replaces the primary results.
+  if (!is.null(result_tag)) {
+    tag <- result_tag
+  }
 
-  if (file.exists(output) && !overwrite) {
-    cached <- readRDS(output)
+  if (!overwrite) {
+    cached <- set_point_read_results(tag = tag, root = root)
     if (
-      identical(cached$analysis_version, "manuscript_aligned_z_state_v1") &&
+      !is.null(cached) &&
+        identical(cached$analysis_version, "manuscript_aligned_z_state_v1") &&
         identical(cached$slow_model, slow_model)
     ) {
       return(invisible(cached))
@@ -873,15 +861,6 @@ data_analysis_set_points_var_4 <- function(
     "PID", "DAY_IN_STUDY", "PHASE", "PHASE_INTERVENTION", "PHASE_POST",
     "PE10", "NE10", "DAILYMED_INF", "DAILYINT"
   )
-
-  if (slow_model == "smooth") {
-    required_vars <- c(
-      required_vars,
-      "INTERVENTION_RELATIVE_DAY",
-      "ANALYSIS_ANY_OBS",
-      "RELATIVE_DAY_SUPPORTED"
-    )
-  }
 
   missing_vars <- setdiff(required_vars, names(data))
   if (length(missing_vars) > 0L) {
@@ -944,172 +923,9 @@ data_analysis_set_points_var_4 <- function(
   ## Slow-model covariates
   ## -------------------------------------------------------------------------
   exo_names <- character(0)
-  smooth_metadata <- NULL
 
   if (slow_model == "phase") {
     exo_names <- c("PHASE_INTERVENTION", "PHASE_POST")
-  }
-
-  if (slow_model == "smooth") {
-    smooth_df <- as.integer(smooth_df)
-    if (length(smooth_df) != 1L || is.na(smooth_df) || smooth_df < 2L) {
-      stop("smooth_df must be an integer greater than or equal to 2.")
-    }
-
-    if (any(!is.finite(data$INTERVENTION_RELATIVE_DAY))) {
-      stop("INTERVENTION_RELATIVE_DAY is missing or non-finite.")
-    }
-
-    support_table <- attr(data, "relative_day_support_table")
-    supported_range <- attr(data, "supported_relative_day_range")
-
-    if (is.null(supported_range)) {
-      supported_days <- sort(unique(
-        data$INTERVENTION_RELATIVE_DAY[
-          !is.na(data$RELATIVE_DAY_SUPPORTED) & data$RELATIVE_DAY_SUPPORTED
-        ]
-      ))
-      supported_range <- range(supported_days)
-    }
-
-    supported_range <- as.numeric(supported_range)
-
-    if (
-      length(supported_range) != 2L ||
-        any(!is.finite(supported_range)) ||
-        supported_range[1] >= supported_range[2]
-    ) {
-      stop("The supported intervention-relative range is invalid.")
-    }
-
-    relative_day <- data$INTERVENTION_RELATIVE_DAY
-    spline_boundary_knots <- supported_range
-
-    clamp_day <- function(x) {
-      if (!clamp_to_supported_range) {
-        return(x)
-      }
-      pmin(pmax(x, spline_boundary_knots[1]), spline_boundary_knots[2])
-    }
-
-    basis_sample <-
-      data$ANALYSIS_ANY_OBS &
-        !is.na(data$RELATIVE_DAY_SUPPORTED) &
-        data$RELATIVE_DAY_SUPPORTED &
-        is.finite(relative_day)
-
-    basis_center_sample <- data$ANALYSIS_ANY_OBS & is.finite(relative_day)
-    knot_days <- relative_day[basis_sample]
-
-    if (length(knot_days) <= smooth_df) {
-      stop("Too few supported observed rows are available for the spline basis.")
-    }
-
-    if (sum(basis_center_sample) <= smooth_df) {
-      stop("Too few analysis rows are available to center the spline basis.")
-    }
-
-    number_internal_knots <- smooth_df - 1L
-
-    if (knot_strategy == "quantile") {
-      knot_probabilities <- seq(
-        0, 1,
-        length.out = number_internal_knots + 2L
-      )[-c(1L, number_internal_knots + 2L)]
-
-      spline_internal_knots <- as.numeric(stats::quantile(
-        knot_days,
-        probs = knot_probabilities,
-        na.rm = TRUE,
-        names = FALSE,
-        type = 8
-      ))
-      spline_internal_knots <- sort(unique(spline_internal_knots))
-
-      if (length(spline_internal_knots) != number_internal_knots) {
-        knot_strategy_used <- "equally_spaced_fallback"
-        spline_internal_knots <- seq(
-          spline_boundary_knots[1],
-          spline_boundary_knots[2],
-          length.out = number_internal_knots + 2L
-        )[-c(1L, number_internal_knots + 2L)]
-      } else {
-        knot_strategy_used <- "quantile"
-      }
-    } else {
-      knot_strategy_used <- "equally_spaced"
-      spline_internal_knots <- seq(
-        spline_boundary_knots[1],
-        spline_boundary_knots[2],
-        length.out = number_internal_knots + 2L
-      )[-c(1L, number_internal_knots + 2L)]
-    }
-
-    make_raw_spline_basis_uncentered <- function(x) {
-      splines::ns(
-        x = clamp_day(x),
-        knots = spline_internal_knots,
-        Boundary.knots = spline_boundary_knots,
-        intercept = FALSE
-      )
-    }
-
-    raw_spline_center <- colMeans(
-      make_raw_spline_basis_uncentered(relative_day[basis_center_sample])
-    )
-
-    make_raw_spline_basis <- function(x) {
-      sweep(
-        make_raw_spline_basis_uncentered(x),
-        2,
-        raw_spline_center,
-        "-"
-      )
-    }
-
-    spline_current_raw <- make_raw_spline_basis(relative_day)
-
-    basis_transformation <- diag(smooth_df)
-    basis_gram_eigenvalues <- rep(NA_real_, smooth_df)
-
-    if (basis_parameterization == "orthogonal") {
-      basis_for_transform <- spline_current_raw[basis_sample, , drop = FALSE]
-      gram_matrix <- crossprod(basis_for_transform) / nrow(basis_for_transform)
-      gram_matrix <- (gram_matrix + t(gram_matrix)) / 2
-      gram_eigen <- eigen(gram_matrix, symmetric = TRUE)
-      basis_gram_eigenvalues <- gram_eigen$values
-
-      if (min(basis_gram_eigenvalues) <= 1e-10) {
-        stop("The supported raw spline basis is rank deficient.")
-      }
-
-      basis_transformation <-
-        gram_eigen$vectors %*%
-        diag(1 / sqrt(basis_gram_eigenvalues), nrow = smooth_df) %*%
-        t(gram_eigen$vectors)
-    }
-
-    spline_current <- spline_current_raw %*% basis_transformation
-    exo_names <- paste0("SLOW_BASIS_", seq_len(smooth_df))
-    colnames(spline_current) <- exo_names
-    data[, exo_names] <- spline_current
-
-    smooth_metadata <- list(
-      smooth_df = smooth_df,
-      support_table = support_table,
-      supported_relative_day_range = supported_range,
-      clamp_to_supported_range = clamp_to_supported_range,
-      knot_strategy = knot_strategy,
-      knot_strategy_used = knot_strategy_used,
-      spline_internal_knots = spline_internal_knots,
-      spline_boundary_knots = spline_boundary_knots,
-      raw_spline_center = raw_spline_center,
-      basis_parameterization = basis_parameterization,
-      basis_transformation = basis_transformation,
-      basis_gram_eigenvalues = basis_gram_eigenvalues,
-      basis_center_sample = basis_center_sample,
-      make_raw_spline_basis = make_raw_spline_basis
-    )
   }
 
   dynr_data_args <- list(
@@ -1288,25 +1104,6 @@ data_analysis_set_points_var_4 <- function(
     exo_parameter_names <- c(delta_intervention_names, delta_post_names)
   }
 
-  if (slow_model == "smooth") {
-    values.exo <- matrix(0, nrow = k, ncol = smooth_df)
-    params.exo <- matrix("fixed", nrow = k, ncol = smooth_df)
-    gamma_names_matrix <- matrix(
-      paste0(
-        "gamma_",
-        rep(seq_len(k), each = smooth_df),
-        "_",
-        rep(seq_len(smooth_df), times = k)
-      ),
-      nrow = k,
-      byrow = TRUE
-    )
-    params.exo[, ] <- gamma_names_matrix
-    rownames(values.exo) <- rownames(params.exo) <- observed
-    colnames(values.exo) <- colnames(params.exo) <- exo_names
-    exo_parameter_names <- as.vector(t(gamma_names_matrix))
-  }
-
   measurement_args <- list(
     values.load = values.load,
     params.load = params.load,
@@ -1397,13 +1194,6 @@ data_analysis_set_points_var_4 <- function(
   )
 
   compiled_stem <- paste0("fit-manuscript-aligned-", slow_model, "-var-4")
-  if (slow_model == "smooth") {
-    compiled_stem <- paste0(
-      compiled_stem,
-      "-df-", smooth_df,
-      "-", basis_parameterization
-    )
-  }
   compiled_files <- paste0(compiled_stem, c(".c", ".s", ".so", ".o"))
 
   dynr_model <- dynr.model(
@@ -1521,8 +1311,7 @@ data_analysis_set_points_var_4 <- function(
   number_free_parameters <- length(coef_fit)
   expected_number_free_parameters <- switch(slow_model,
     static = 40L,
-    phase = 48L,
-    smooth = 40L + 4L * smooth_df
+    phase = 48L
   )
 
   if (number_free_parameters != expected_number_free_parameters) {
@@ -1631,85 +1420,12 @@ data_analysis_set_points_var_4 <- function(
     )
   }
 
-  smooth_results <- NULL
-
-  if (slow_model == "smooth") {
-    gamma_hat <- matrix(
-      coef_fit[exo_parameter_names],
-      nrow = k,
-      ncol = smooth_df,
-      byrow = TRUE,
-      dimnames = list(observed, exo_names)
-    )
-
-    grid_day <- seq(
-      ceiling(smooth_metadata$supported_relative_day_range[1]),
-      floor(smooth_metadata$supported_relative_day_range[2]),
-      by = 1
-    )
-
-    grid_raw <- smooth_metadata$make_raw_spline_basis(grid_day)
-    grid_basis <- grid_raw %*% smooth_metadata$basis_transformation
-    colnames(grid_basis) <- exo_names
-
-    population_set_point <- grid_basis %*% t(gamma_hat)
-    population_set_point <- sweep(population_set_point, 2, kappa_hat, "+")
-    population_set_point <- sweep(population_set_point, 2, centering_shift, "+")
-    colnames(population_set_point) <- observed
-
-    trajectory_rows <- vector("list", length(grid_day) * k)
-    idx <- 0L
-    V <- parameter_diagnostics$vcov
-
-    gamma_names_matrix <- matrix(
-      exo_parameter_names,
-      nrow = k,
-      ncol = smooth_df,
-      byrow = TRUE
-    )
-
-    for (d in seq_along(grid_day)) {
-      for (j in seq_len(k)) {
-        idx <- idx + 1L
-        weights <- setNames(
-          c(1, grid_basis[d, ]),
-          c(kappa_names[j], gamma_names_matrix[j, ])
-        )
-        value <- set_point_linear_combination(coef_fit, V, weights)
-        value[c("estimate", "lower", "upper")] <-
-          value[c("estimate", "lower", "upper")] + centering_shift[j]
-
-        trajectory_rows[[idx]] <- data.frame(
-          INTERVENTION_RELATIVE_DAY = grid_day[d],
-          variable = observed[j],
-          estimate = value["estimate"],
-          standard_error = value["standard_error"],
-          lower_95 = value["lower"],
-          upper_95 = value["upper"],
-          stringsAsFactors = FALSE
-        )
-      }
-    }
-
-    smooth_results <- list(
-      gamma_hat = gamma_hat,
-      population_set_point_grid = data.frame(
-        INTERVENTION_RELATIVE_DAY = grid_day,
-        population_set_point,
-        check.names = FALSE
-      ),
-      population_set_point_grid_long = do.call(rbind, trajectory_rows),
-      metadata = smooth_metadata[names(smooth_metadata) != "make_raw_spline_basis"]
-    )
-  }
-
   set_point_equation <- switch(slow_model,
     static = "mu_i,t = kappa + u_i",
     phase = paste(
       "mu_i,t = kappa + u_i + delta_I * PHASE_INTERVENTION_i,t +",
       "delta_P * PHASE_POST_i,t"
-    ),
-    smooth = "mu_i,t = kappa + u_i + Gamma * b(INTERVENTION_RELATIVE_DAY_i,t)"
+    )
   )
 
   results <- list(
@@ -1798,11 +1514,10 @@ data_analysis_set_points_var_4 <- function(
     fast_innovation_cov_hat = fast_innovation_cov_hat,
     random_intercept_cov_hat = random_intercept_cov_hat,
     random_intercept_cor_hat = random_intercept_cor_hat,
-    phase_results = phase_results,
-    smooth_results = smooth_results
+    phase_results = phase_results
   )
 
-  saveRDS(results, output, compress = "xz")
+  set_point_save_results(results = results, tag = tag, root = root)
   invisible(results)
 }
 
@@ -1816,160 +1531,4 @@ data_analysis_static_set_points_var_4 <- function(...) {
 
 data_analysis_phase_specific_set_points_var_4 <- function(...) {
   data_analysis_set_points_var_4(slow_model = "phase", ...)
-}
-
-data_analysis_smooth_set_points_var_4 <- function(...) {
-  data_analysis_set_points_var_4(slow_model = "smooth", ...)
-}
-
-## ---------------------------------------------------------------------------
-## Comparison helper
-## ---------------------------------------------------------------------------
-
-data_analysis_compare_set_point_models <- function(
-  overwrite = FALSE,
-  smooth_df = 2:4,
-  basis_parameterization = "orthogonal",
-  knot_strategy = "quantile",
-  support_min_fraction = 0.20,
-  n_starts = 5L,
-  start_seed = 42L,
-  start_jitter = 0.10,
-  replication_tolerance = 1e-4,
-  hessian_flag = TRUE,
-  maxeval = 100000,
-  verbose = TRUE,
-  debug_flag = TRUE
-) {
-  root <- rprojroot::is_rstudio_project
-
-  static_result <- data_analysis_static_set_points_var_4(
-    overwrite = overwrite,
-    support_min_fraction = support_min_fraction,
-    n_starts = n_starts,
-    start_seed = start_seed,
-    start_jitter = start_jitter,
-    replication_tolerance = replication_tolerance,
-    hessian_flag = hessian_flag,
-    maxeval = maxeval,
-    verbose = verbose,
-    debug_flag = debug_flag
-  )
-
-  phase_result <- data_analysis_phase_specific_set_points_var_4(
-    overwrite = overwrite,
-    support_min_fraction = support_min_fraction,
-    n_starts = n_starts,
-    start_seed = start_seed,
-    start_jitter = start_jitter,
-    replication_tolerance = replication_tolerance,
-    hessian_flag = hessian_flag,
-    maxeval = maxeval,
-    verbose = verbose,
-    debug_flag = debug_flag
-  )
-
-  smooth_results <- lapply(
-    as.integer(smooth_df),
-    function(df_value) {
-      data_analysis_smooth_set_points_var_4(
-        overwrite = overwrite,
-        smooth_df = df_value,
-        basis_parameterization = basis_parameterization,
-        knot_strategy = knot_strategy,
-        support_min_fraction = support_min_fraction,
-        n_starts = n_starts,
-        start_seed = start_seed,
-        start_jitter = start_jitter,
-        replication_tolerance = replication_tolerance,
-        hessian_flag = hessian_flag,
-        maxeval = maxeval,
-        verbose = verbose,
-        debug_flag = debug_flag
-      )
-    }
-  )
-
-  names(smooth_results) <- paste0("smooth_df_", smooth_df)
-
-  summarize_result <- function(result, label, model_df = NA_integer_) {
-    data.frame(
-      model = label,
-      smooth_df = model_df,
-      number_free_parameters = result$number_free_parameters,
-      neg_log_likelihood = result$final_neg_log_likelihood,
-      minus_2_log_likelihood = 2 * result$final_neg_log_likelihood,
-      AIC = result$AIC,
-      replicated_optimum_count = result$replicated_optimum_count,
-      optimum_replicated = result$optimum_replicated,
-      hessian_positive_definite = result$hessian_positive_definite,
-      hessian_minimum_eigenvalue = result$hessian_minimum_eigenvalue,
-      number_invalid_standard_errors = result$number_invalid_standard_errors,
-      number_parameters_at_bounds = result$number_parameters_at_bounds,
-      spectral_radius_B = result$spectral_radius_B,
-      stable_B = result$stable_B,
-      stringsAsFactors = FALSE
-    )
-  }
-
-  comparison <- rbind(
-    summarize_result(static_result, "static", 0L),
-    summarize_result(phase_result, "phase_specific", NA_integer_),
-    do.call(
-      rbind,
-      Map(
-        function(result, df_value) {
-          summarize_result(result, paste0("smooth_df_", df_value), df_value)
-        },
-        smooth_results,
-        as.integer(smooth_df)
-      )
-    )
-  )
-
-  comparison$lrt_vs_static <- NA_real_
-  comparison$lrt_df <- NA_integer_
-  comparison$lrt_p_value <- NA_real_
-
-  static_nll <- static_result$final_neg_log_likelihood
-  static_k <- static_result$number_free_parameters
-
-  nested_rows <- comparison$model != "static"
-  comparison$lrt_vs_static[nested_rows] <-
-    2 * (static_nll - comparison$neg_log_likelihood[nested_rows])
-  comparison$lrt_df[nested_rows] <-
-    comparison$number_free_parameters[nested_rows] - static_k
-  comparison$lrt_p_value[nested_rows] <- stats::pchisq(
-    comparison$lrt_vs_static[nested_rows],
-    df = comparison$lrt_df[nested_rows],
-    lower.tail = FALSE
-  )
-
-  output_rds <- root$find_file(
-    ".setup", "data-raw",
-    "emotion-set-point-model-comparison-manuscript-aligned.Rds"
-  )
-  output_csv <- root$find_file(
-    ".setup", "data-raw",
-    "emotion-set-point-model-comparison-manuscript-aligned.csv"
-  )
-
-  results <- list(
-    analysis = "manuscript_aligned_static_phase_smooth_comparison",
-    analysis_version = "manuscript_aligned_z_state_v1",
-    comparison = comparison,
-    note = paste(
-      "Static is nested in phase and in each smooth model because all models",
-      "share the same z/u state parameterization and initial condition.",
-      "Phase and smooth models are not nested in one another."
-    ),
-    static_result = static_result,
-    phase_result = phase_result,
-    smooth_results = smooth_results
-  )
-
-  saveRDS(results, output_rds, compress = "xz")
-  utils::write.csv(comparison, output_csv, row.names = FALSE)
-  print(comparison)
-  invisible(results)
 }

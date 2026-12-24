@@ -9,7 +9,9 @@ book:
   search: true
   repo-url: https://github.com/jeksterslab/manEmotionMultipleTimescales
   repo-actions: [edit]
-  site-url: https://jeksterslab.quarto.pub/manEmotionMultipleTimescales/index.html
+  site-url: https://jeksterslab.github.io/manEmotionMultipleTimescales/quarto/index.html
+  page-footer:
+    left: "Ivan Jacob Agaloos Pesigan, [Department of Human Development and Family Studies](https://hhd.psu.edu/hdfs), The Pennsylvania State University"
   sidebar:
     collapse-level: 3
     pinned: true

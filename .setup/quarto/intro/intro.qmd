@@ -5,10 +5,8 @@ author: "Ivan Jacob Agaloos Pesigan"
 
 <!-- Use rProject version when de-anonymized -->
 
-The R project `manEmotionMultipleTimescales` contains a collection of functions to setup personal R projects. For example, `manEmotionMultipleTimescales::BuildIgnore()` generates the `.Rbuildignore` for my personal R projects. 
-
-```{r}
-#| include: false
-library(manEmotionMultipleTimescales)
-library(printr)
-```
+This book documents the research compendium `manEmotionMultipleTimescales` for the manuscript
+*Fast Fluctuations Around Changing Set Points: A State-Space Model of Informal Meditation Practice, Daily Emotions, and Social Integration*
+(Pesigan et al., in preparation).
+The analysis scripts, the project's R environment, and the session information are in the
+[pkgdown site](https://jeksterslab.github.io/manEmotionMultipleTimescales/).

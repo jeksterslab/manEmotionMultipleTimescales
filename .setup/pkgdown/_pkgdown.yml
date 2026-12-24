@@ -20,7 +20,7 @@ articles:
   - manEmotionMultipleTimescales
 - title: Scripts for the Data Analysis
   contents:
-  - emotion-scripts
+  - scripts
 - title: Containers
   contents:
   - containers

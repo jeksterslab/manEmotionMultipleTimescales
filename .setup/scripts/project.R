@@ -3,6 +3,9 @@
 #' | Object Name      | Description                                         |
 #' |:-----------------|:----------------------------------------------------|
 #' | `project`        | Project name.                                       |
+#' | `type`           | Template type for `rProject::Template()`: one of    |
+#' |                  | `"rProject"`, `"cran"`, `"man"`, `"lib"`,           |
+#' |                  | `"talk"`, `"docker"`.                               |
 #' | `pkg_cran`       | CRAN packages to install on top of                  |
 #' |                  | package dependencies in `DESCRIPTION`.              |
 #' | `pkg_github`     | GitHub packages to install.                         |
@@ -16,6 +19,8 @@
 #'
 
 project <- "manEmotionMultipleTimescales"
+
+type <- "man"
 
 rproject_ver <- NULL
 

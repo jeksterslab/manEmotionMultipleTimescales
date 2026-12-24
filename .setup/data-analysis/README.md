@@ -1,8 +1,8 @@
-# Manuscript-Aligned Set-Point Model Family
+# Manuscript-Aligned Set-Point Models
 
-This directory contains the R scripts used to fit and compare a family of four-variable multiscale state-space models. The models share the same fast within-person dynamics and between-person set-point structure; they differ only in how the population-average set point is allowed to change over time.
+This directory contains the R scripts of the analyses the manuscript reports: two four-variable multiscale state-space models and the quantities derived from them. The models share the same fast within-person dynamics and between-person set-point structure; they differ only in whether the population-average set point changes across study phases.
 
-The **phase-specific model** is the primary manuscript model. The **static** and **smooth** models provide alternative specifications of the slow set-point process.
+The **study-phase model** (three set points, one for each study phase) is the model the manuscript reports ("phase-specific" in the file names and in the code). The **static model** (one set point over the study) is its comparison.
 
 ## Building the analysis results
 
@@ -11,30 +11,20 @@ The analysis code is included in this repository, but the PQ daily data are not 
 To run the analyses, a local copy of the PQ daily data must be available at:
 
 ```text
-.setup/data-raw/daily.Rds
+.setup/data-private/daily.Rds
 ```
 
-With the data file in place, run the analysis workflow from the project root:
+With the data file in place, source the analysis scripts from the project root inside the container
+(see below), or build the whole project with `make all` (the Slurm script `.sim/make.sh` runs it; with `PUSH=0` it builds without publishing).
+Each script writes its results under `.setup/data-analysis/results/` (one folder per model; see its `README.md`).
 
-```sh
-.sim/make.sh
-```
-
-This is the preferred way to regenerate the analysis results because it runs the repository's analysis workflow and creates the corresponding derived files and model outputs.
-
-Individual analyses can also be run directly when needed. To fit only the primary phase-specific model:
+Individual analyses can also be run directly when needed. To fit only the study-phase model:
 
 ```r
 source(".setup/data-analysis/data-analysis-003-phase-specific-set-points-var-4-manuscript-aligned.R")
 ```
 
-To fit the full set-point model family and create the model-comparison table:
-
-```r
-source(".setup/data-analysis/data-analysis-004-compare-set-point-models-manuscript-aligned.R")
-```
-
-The analysis requires the R packages `dynr` and `rprojroot`. The smooth model additionally uses R's recommended `splines` package.
+The analysis requires the R packages `dynr` and `rprojroot`.
 
 ## Model overview
 
@@ -74,15 +64,15 @@ The four observed variables are:
 
 ## Slow set-point specifications
 
-All three models use the same latent-state, innovation, covariance, initial-condition, measurement-error, optimization, and diagnostic specifications. Only `mu_i,t` changes.
+Both models use the same latent-state, innovation, covariance, initial-condition, measurement-error, optimization, and diagnostic specifications. Only `mu_i,t` changes.
 
-### Phase-specific set points — primary manuscript model
+### Study-phase set points — the model the manuscript reports
 
 ```text
 mu_i,t = kappa + u_i + delta_I I_i,t + delta_P P_i,t
 ```
 
-`kappa` is the population-average set point during the initial phase. `delta_I` and `delta_P` represent population-average shifts during the intervention and post-intervention phases, respectively.
+`kappa` is the population-average set point during the pre-intervention study phase. `delta_I` and `delta_P` represent population-average shifts during the intervention and post-intervention study phases, respectively.
 
 Expected number of free parameters: **48**.
 
@@ -106,36 +96,6 @@ To fit this model directly:
 
 ```r
 source(".setup/data-analysis/data-analysis-001-static-set-points-var-4-manuscript-aligned.R")
-```
-
-### Smooth set points
-
-```text
-mu_i,t = kappa + u_i + Gamma b(r_i,t)
-```
-
-Here `b(r_i,t)` is a mean-zero natural-spline basis of intervention-relative day. The default wrapper uses:
-
-- `df = 4`;
-- an orthogonalized spline basis;
-- quantile-based internal knots, with an equally spaced fallback if needed;
-- the empirically supported contiguous range around intervention day 0; and
-- a minimum observed-participant support fraction of `0.20`.
-
-Days outside the supported range are clamped to the boundary by default when constructing the spline basis.
-
-Expected number of free parameters:
-
-```text
-40 + 4 * df
-```
-
-which gives **56** parameters when `df = 4`.
-
-To fit this model directly:
-
-```r
-source(".setup/data-analysis/data-analysis-002-smooth-set-points-var-4-manuscript-aligned.R")
 ```
 
 ## Shared state-space specification
@@ -188,13 +148,13 @@ Thus the fitted `z`-state model directly implements the manuscript's interpretat
 The shared implementation expects a local copy of the restricted PQ daily data at
 
 ```text
-.setup/data-raw/daily.Rds
+.setup/data-private/daily.Rds
 ```
 
 The raw data are not included in the public repository. When the file is available locally, the preprocessing code creates
 
 ```text
-.setup/data-raw/emotion-data.Rds
+.setup/data-private/emotion-data.Rds
 ```
 
 when needed.
@@ -205,19 +165,18 @@ The preprocessing step:
 - masks daily variables on biweekly-only rows;
 - reconstructs intervention timing from `ACTIVE_WORK` and `ACTIVE_ALL`;
 - assigns `initial`, `intervention`, and `post` phases;
-- creates intervention-relative day variables; and
-- computes empirical support for intervention-relative days used by the smooth model.
+- creates intervention-relative day variables.
 
 The fitting code also verifies that participant-day rows are unique and that each participant has a complete one-day schedule over the modeled period.
 
-If `.setup/data-raw/daily.Rds` does not exist, the analysis exits without fitting a model.
+If `.setup/data-private/daily.Rds` does not exist, the analysis exits without fitting a model.
 
 ## Data availability
 
 The PQ daily data used in these analyses cannot be shared publicly. Consequently, the repository provides the analysis code and build workflow, but reproducing the numerical results requires authorized access to the original data and placement of the file at:
 
 ```text
-.setup/data-raw/daily.Rds
+.setup/data-private/daily.Rds
 ```
 
 If this file is absent, the analysis functions return without fitting the models.
@@ -240,49 +199,34 @@ Starting values for `kappa` and `Sigma_u` are based primarily on the initial pha
 
 ## Model comparison
 
-To fit the full model family and compare the alternatives, run:
-
-```r
-source(".setup/data-analysis/data-analysis-004-compare-set-point-models-manuscript-aligned.R")
-```
-
-The comparison script fits:
-
-- the static model;
-- the phase-specific model; and
-- smooth models with `df = 2`, `3`, and `4`.
-
-It reports the negative log likelihood, `-2 log L`, AIC, optimization and Hessian diagnostics, VAR stability information, and likelihood-ratio tests against the static model.
-
-The static model is nested within both the phase-specific model and each smooth model, so likelihood-ratio tests against the static model are reported. The phase-specific and smooth models are **not** treated as nested within one another; comparisons between them should therefore rely on information criteria and substantive interpretation rather than a direct LRT.
+The static model is nested within the study-phase model (the eight study-phase shifts are zero), so the two are compared with a likelihood-ratio test and with AIC and BIC. The derived-quantities script computes the comparison from the two saved fits.
 
 ## Script guide
 
 | Script | Purpose |
 |---|---|
-| `data-analysis-000-set-point-family-manuscript-aligned.R` | Shared implementation: preprocessing, numerical helpers, all three model specifications, diagnostics, and model-comparison functions. |
+| `data-analysis-000-set-point-family-manuscript-aligned.R` | Shared implementation: preprocessing, numerical helpers, the two model specifications, and diagnostics. |
 | `data-analysis-001-static-set-points-var-4-manuscript-aligned.R` | Fits the static set-point model. |
-| `data-analysis-002-smooth-set-points-var-4-manuscript-aligned.R` | Fits the smooth set-point model; the wrapper defaults to `df = 4` and an orthogonal basis. |
-| `data-analysis-003-phase-specific-set-points-var-4-manuscript-aligned.R` | Fits the phase-specific primary manuscript model. |
-| `data-analysis-004-compare-set-point-models-manuscript-aligned.R` | Fits the model family and produces the static-versus-alternative comparison table. |
+| `data-analysis-003-phase-specific-set-points-var-4-manuscript-aligned.R` | Fits the study-phase model, the model the manuscript reports. |
+| `data-analysis-results-io.R` | Functions that write and read the result files. |
+| `data-analysis-005-revision-schedule-descriptives.R` | Lengths of the study phases from the study-phase coding. |
+| `data-analysis-010-revision-schedule-checks.R` | Person-days by study phase, checks of the study-phase coding, sample and measure descriptives, and the figure of the reporting schedule. |
+| `data-analysis-006-revision-derived-quantities.R` | From the saved fits: model comparison, covariances and correlations with intervals, impulse responses and half-lives, variance decomposition, and adjusted *p* values. Fits nothing. |
+| `data-analysis-007-impulse-response-figure.R` | Draws the impulse-response figure from the derived quantities. |
+| `data-analysis-008-supplement-tables.R` | Writes the tables of the supplement from the derived quantities. |
+
+Every script is shown, without being run, in the article
+[Scripts for the Data Analysis](https://jeksterslab.github.io/manEmotionMultipleTimescales/articles/scripts.html).
+The article shows the scripts of the analyses the manuscript reports. Of the files, `000` (`...-manuscript-aligned.R`), `001`, `003`, and
+`data-analysis-results-io.R` are in this repository; the others are added when the manuscript is published.
 
 The numbered wrapper scripts source `data-analysis-000-set-point-family-manuscript-aligned.R` and then call the appropriate fitting function. Run the scripts from the project root so `rprojroot` can locate the project files.
 
 ## Saved outputs
 
-Individual model fits are saved under `.setup/data-raw/` as:
-
-```text
-emotion-static-set-points-var-4-manuscript-aligned.Rds
-emotion-phase-specific-set-points-var-4-manuscript-aligned.Rds
-emotion-smooth-set-points-var-4-df-<df>-<basis>-manuscript-aligned.Rds
-```
-
-The model-comparison script additionally writes:
-
-```text
-emotion-set-point-model-comparison-manuscript-aligned.Rds
-emotion-set-point-model-comparison-manuscript-aligned.csv
-```
-
-Each model RDS contains the fitted `dynr` object together with model matrices, parameter estimates, covariance estimates, optimization information, diagnostics, and model-specific summaries. The phase-specific fit also contains estimated phase set points, phase contrasts, and joint Wald tests; the smooth fit contains the estimated population set-point trajectories over the supported intervention-relative-day range.
+Each model's results are saved in small files by kind under `.setup/data-analysis/results/<model>/`
+(`static/`, `phase/`), written and read by `data-analysis-results-io.R`; the derived quantities are in
+`results/derived/`. `results/README.md` lists the files. Files that hold participant-level data
+(`analysis-data.Rds`, `participant-means.Rds`, `fit-object.Rds`) are never in the public repository. Every script
+skips with a message, never an error, when the restricted data or an earlier script's output is missing, so the
+public build runs without them.

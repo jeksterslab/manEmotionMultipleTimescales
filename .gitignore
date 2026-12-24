@@ -80,11 +80,55 @@ README.html
 README_files/
 
 # latex
-latexmkrc
+/latexmkrc
 
 # Rcpp
 src/*.o
 src/*.so
 src/*.dll
 
+# LaTeX output: the CI builds it
+.setup/latex/pdf/
+
+# private: kept on Overleaf and the private repo, excluded from the public repo
+.setup/ai/
+.setup/logs/
+.setup/data-private/
+.setup/data-external/
+.setup/data-cache/
+.setup/todo/
+.setup/notes/
+.setup/repo/
+AGENTS.md
+CLAUDE.md
+.claude/
+.verify/
+.github/copilot-instructions.md
+CLAUDE.local.md
+.mcp.json
+.codex/
+GEMINI.md
+.gemini/
+
 **/*.quarto_ipynb
+
+# clean copies are private (LatexClean writes a .gitignore there that does not ignore itself)
+.setup/latex/clean/
+
+# held back from the public repository until the EMO-2026-2640 revision is accepted:
+# remove these lines after acceptance (the files stay in the private repository)
+.setup/latex/figures/pdf/emotion-impulse-response.pdf
+.setup/latex/figures/pdf/emotion-schedule-raster.pdf
+.setup/latex/manEmotionMultipleTimescales-supplement.Rtex
+.setup/data-analysis/results/
+.setup/notes/EMO-2026-2640/not-reported/*.R
+.setup/data-analysis/data-analysis-000-*.R
+.setup/data-analysis/data-analysis-001-*.R
+.setup/data-analysis/data-analysis-003-*.R
+.setup/data-analysis/data-analysis-results-io.R
+.setup/data-analysis/data-analysis-005-*.R
+.setup/data-analysis/data-analysis-006-*.R
+.setup/data-analysis/data-analysis-007-*.R
+.setup/data-analysis/data-analysis-008-*.R
+.setup/data-analysis/data-analysis-009-*.R
+.setup/data-analysis/data-analysis-010-*.R
