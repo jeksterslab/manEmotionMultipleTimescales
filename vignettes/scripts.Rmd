@@ -8,7 +8,7 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-This vignette shows the scripts of the analyses reported in the manuscript, in the order in which they run: the model with one set point over the study (static) and the model with three set points, one for each study phase; and the scripts that produce the descriptive statistics, the derived quantities, the figures, and the supplemental tables. The scripts are in `.setup/data-analysis/`. Each script on this page is read from its file when the page is built, so the page shows the code as it was run. The scripts are shown, not run, and the page reports no results.
+This vignette shows the code of the analyses reported in the manuscript, in the order in which it runs. The code is shown, not run, and the page reports no results. The daily data of the parent study are not distributed publicly.
 
 
 
@@ -17,1210 +17,26 @@ This vignette shows the scripts of the analyses reported in the manuscript, in t
 The model separates slower changes in participants' typical levels from faster day-to-day deviations around those levels. For person $i$ on day $t$,
 
 \begin{equation}
-  \mathbf{y}_{i,t} = \boldsymbol{\mu}_{i,t} + \mathbf{z}_{i,t} + \mathbf{e}_{i,t},
+  \boldsymbol{y}_{i,t} = \boldsymbol{\mu}_{i,t} + \boldsymbol{z}_{i,t} + \boldsymbol{e}_{i,t},
 \end{equation}
 
 where the study-phase set point is
 
 \begin{equation}
-  \boldsymbol{\mu}_{i,t} = \boldsymbol{\kappa} + \mathbf{u}_{i} + \boldsymbol{\delta}_{I} I_{i,t} + \boldsymbol{\delta}_{P} P_{i,t},
+  \boldsymbol{\mu}_{i,t} = \boldsymbol{\kappa} + \boldsymbol{u}_{i} + \boldsymbol{\delta}_{I} I_{i,t} + \boldsymbol{\delta}_{P} P_{i,t},
 \end{equation}
 
 and the daily deviations follow
 
 \begin{equation}
-  \mathbf{z}_{i,t} = \mathbf{B}\mathbf{z}_{i,t-1} + \boldsymbol{\varepsilon}_{i,t}.
+  \boldsymbol{z}_{i,t} = \boldsymbol{B}\boldsymbol{z}_{i,t-1} + \boldsymbol{\varepsilon}_{i,t}.
 \end{equation}
 
-Here $\boldsymbol{\kappa}$ holds the population-average pre-intervention set points, $\mathbf{u}_{i}$ the stable between-person differences, $\boldsymbol{\delta}_{I}$ and $\boldsymbol{\delta}_{P}$ the shifts in set points during and after the training, and $\mathbf{B}$ the one-day autoregressive and cross-regressive coefficients. The static model sets both shifts to zero. The four variables are positive emotions, negative emotions, informal meditation practice, and social integration.
+Here $\boldsymbol{\kappa}$ holds the population-average pre-intervention set points, $\boldsymbol{u}_{i}$ the stable between-person differences, $\boldsymbol{\delta}_{I}$ and $\boldsymbol{\delta}_{P}$ the shifts in set points during and after the training, and $\boldsymbol{B}$ the one-day autoregressive and cross-regressive coefficients. The static model sets both shifts to zero. The four variables are positive emotions, negative emotions, informal meditation practice, and social integration.
 
-## Data and Results
+## Data Preparation and Model Functions
 
-The daily data of the parent study are not distributed publicly. The scripts read them from `.setup/data-private/daily.Rds`, and each script stops with a message, not an error, when that file or the output of an earlier script is missing. Results are written as small files, one folder per model, under `.setup/data-analysis/results/` (`static/`, `phase/`, and `derived/`). Run the scripts from the project root, inside the project's container (see the Containers article).
-
-The scripts run in the order of their numbers. Scripts `001` and `003` fit the models and take the longest. The other scripts fit nothing: they read the data or the saved results.
-
-| Script | Reads | Writes |
-|:--|:--|:--|
-| `000` set-point family | the daily data | the analysis data; defines the functions the other scripts call |
-| `results-io` | | defines the functions that write and read the result files |
-| `001` static model | the daily data | `results/static/` |
-| `003` study-phase model | the daily data | `results/phase/` |
-| `005` schedule descriptives | the daily data | the lengths of the study phases |
-| `010` schedule checks | the daily data and the analysis data | person-days by study phase, checks of the study-phase coding, sample and measure descriptives, and the figure of the reporting schedule (`results/derived/`) |
-| `006` derived quantities | `results/static/`, `results/phase/` | the comparison of the static and study-phase models, covariances and correlations with intervals, impulse responses and half-lives, the variance decomposition, and the adjusted *p* values (`results/derived/`) |
-| `007` impulse-response figure | `results/derived/` | the impulse-response figure |
-| `008` supplemental tables | `results/derived/` | the tables of the supplement |
-
-In the file names and in the code, "phase-specific" is the study-phase model.
-
-## Study-Phase Set-Point Model
-
-`.setup/data-analysis/data-analysis-003-phase-specific-set-points-var-4-manuscript-aligned.R`
-
-Fits the model the manuscript reports: set points that differ across the pre-intervention, intervention, and post-intervention study phases. The script calls the shared implementation.
-
-
-``` r
-data_analysis_phase_specific_set_points <- function() {
-  root <- rprojroot::is_rstudio_project
-
-  raw_data <- root$find_file(
-    ".setup",
-    "data-private",
-    "daily.Rds"
-  )
-
-  if (!file.exists(raw_data)) {
-    message("Raw data file does not exist: ", raw_data)
-    return(invisible(NULL))
-  }
-
-  source(
-    root$find_file(
-      ".setup",
-      "data-analysis",
-      "data-analysis-000-set-point-family-manuscript-aligned.R"
-    )
-  )
-  data_analysis_phase_specific_set_points_var_4()
-
-  # Clean up compilation files generated in the project root.
-  project_root <- root$find_file()
-
-  files_to_delete <- list.files(
-    path = project_root,
-    pattern = "\\.(c|s|so|o)$",
-    full.names = TRUE,
-    recursive = FALSE,
-    ignore.case = TRUE
-  )
-
-  if (length(files_to_delete) > 0L) {
-    file.remove(files_to_delete)
-  }
-
-  invisible(NULL)
-}
-data_analysis_phase_specific_set_points()
-rm(data_analysis_phase_specific_set_points)
-
-rm(data_analysis_daily)
-
-rm(set_point_get_neg_log_likelihood)
-rm(set_point_make_positive_definite)
-rm(set_point_reconstruct_covariance)
-rm(set_point_extract_vcov)
-rm(set_point_extract_hessian)
-rm(set_point_get_internal_parameters)
-rm(set_point_parameter_diagnostics)
-rm(set_point_run_multistart)
-rm(set_point_linear_combination)
-
-rm(data_analysis_set_points_var_4)
-
-rm(data_analysis_static_set_points_var_4)
-rm(data_analysis_phase_specific_set_points_var_4)
-```
-
-## Static Set-Point Model
-
-`.setup/data-analysis/data-analysis-001-static-set-points-var-4-manuscript-aligned.R`
-
-Fits the model with set points that are constant over the study.
-
-
-``` r
-data_analysis_static_set_points <- function() {
-  root <- rprojroot::is_rstudio_project
-
-  raw_data <- root$find_file(
-    ".setup",
-    "data-private",
-    "daily.Rds"
-  )
-
-  if (!file.exists(raw_data)) {
-    message("Raw data file does not exist: ", raw_data)
-    return(invisible(NULL))
-  }
-
-  source(
-    root$find_file(
-      ".setup",
-      "data-analysis",
-      "data-analysis-000-set-point-family-manuscript-aligned.R"
-    )
-  )
-  data_analysis_static_set_points_var_4()
-
-  # Clean up compilation files generated in the project root.
-  project_root <- root$find_file()
-
-  files_to_delete <- list.files(
-    path = project_root,
-    pattern = "\\.(c|s|so|o)$",
-    full.names = TRUE,
-    recursive = FALSE,
-    ignore.case = TRUE
-  )
-
-  if (length(files_to_delete) > 0L) {
-    file.remove(files_to_delete)
-  }
-
-  invisible(NULL)
-}
-data_analysis_static_set_points()
-rm(data_analysis_static_set_points)
-
-rm(data_analysis_daily)
-
-rm(set_point_get_neg_log_likelihood)
-rm(set_point_make_positive_definite)
-rm(set_point_reconstruct_covariance)
-rm(set_point_extract_vcov)
-rm(set_point_extract_hessian)
-rm(set_point_get_internal_parameters)
-rm(set_point_parameter_diagnostics)
-rm(set_point_run_multistart)
-rm(set_point_linear_combination)
-
-rm(data_analysis_set_points_var_4)
-
-rm(data_analysis_static_set_points_var_4)
-rm(data_analysis_phase_specific_set_points_var_4)
-```
-
-## Schedule Descriptives
-
-`.setup/data-analysis/data-analysis-005-revision-schedule-descriptives.R`
-
-Computes the lengths of the study phases from the study-phase coding of the analysis.
-
-
-``` r
-# Revision descriptives for EMO-2026-2640 (light; no model fitting).
-# Study-phase lengths implied by the phase coding used in the analysis scripts.
-# Reads the restricted daily data; skips with a message without it.
-data_analysis_schedule_descriptives <- function() {
-  root <- rprojroot::is_rstudio_project
-  raw_data <- root$find_file(".setup", "data-private", "daily.Rds")
-  if (!file.exists(raw_data)) {
-    message("Skipped: data file does not exist: ", raw_data)
-    return(invisible(NULL))
-  }
-  daily <- readRDS(file = raw_data)
-  active <- !is.na(daily$ACTIVE_WORK) & daily$ACTIVE_WORK == 1
-  start <- tapply(X = daily$DAY_IN_STUDY[active], INDEX = daily$PID[active], FUN = min)
-  end <- tapply(X = daily$DAY_IN_STUDY[active], INDEX = daily$PID[active], FUN = max)
-  lengths <- data.frame(pre = start - 1, active = end - start + 1, post = 77 - end)
-  print(sapply(X = lengths, FUN = function(x) {
-    c(
-      median = stats::median(x), q1 = unname(stats::quantile(x, .25)),
-      q3 = unname(stats::quantile(x, .75)), min = min(x), max = max(x)
-    )
-  }))
-  print(table(daily$BIWEEKLY, useNA = "ifany"))
-  print(table(daily$DAY_IN_STUDY[daily$BIWEEKLY == 1]))
-  invisible(NULL)
-}
-data_analysis_schedule_descriptives()
-rm(data_analysis_schedule_descriptives)
-```
-
-## Schedule Checks
-
-`.setup/data-analysis/data-analysis-010-revision-schedule-checks.R`
-
-Counts scheduled and observed person-days and participants by study phase, checks the study-phase indicators against the observed variables, computes the sample and measure descriptives reported in the Method (including multilevel coefficient alpha), and draws the figure of the reporting schedule in the supplement. It writes aggregate results only.
-
-
-``` r
-# Schedule checks for the EMO-2026-2640 revision (F2; light; no model fitting).
-# Reads the restricted daily data (.setup/data-private/daily.Rds) and the coded
-# analysis data (.setup/data-private/emotion-data.Rds, written by
-# data-analysis-000) and writes aggregate results only:
-#   .setup/data-analysis/results/derived/F2_person_days.Rds
-#     scheduled and observed person-days and participants by study phase
-#   .setup/data-analysis/results/derived/F2_active_reports.Rds
-#     reports with the active-intervention indicator equal to one, per participant
-#   .setup/data-analysis/results/derived/F2_indicator_check.Rds
-#     missing indicators against observed variables; consistency of the coding
-#   .setup/data-analysis/results/derived/D_descriptives.Rds
-#     sample and measure descriptives reported in the Method (counts, study-phase
-#     lengths, means, multilevel coefficient alpha)
-#   .setup/latex/figures/pdf/emotion-schedule-raster.pdf
-#     participant by study day, study phase and observation status
-# The script stops if a missing indicator falls on a day with an observed
-# analysis variable (the Method states that none does).
-data_analysis_schedule_checks <- function(few_reports = 7L) {
-  root <- rprojroot::is_rstudio_project
-  raw_data <- root$find_file(".setup", "data-private", "daily.Rds")
-  coded_data <- root$find_file(".setup", "data-private", "emotion-data.Rds")
-  if (!file.exists(raw_data) || !file.exists(coded_data)) {
-    message("Data files do not exist: ", raw_data, ", ", coded_data)
-    return(invisible(NULL))
-  }
-  daily <- readRDS(file = raw_data)
-  coded <- readRDS(file = coded_data)
-  key <- match(
-    x = paste(daily$PID, daily$DAY_IN_STUDY),
-    table = paste(coded$PID, coded$DAY_IN_STUDY)
-  )
-  if (anyNA(key) || nrow(daily) != nrow(coded)) {
-    stop("daily.Rds and emotion-data.Rds do not have the same participant-days.")
-  }
-  coded <- coded[key, ]
-  observed <- coded$ANALYSIS_ANY_OBS
-  phase <- coded$PHASE
-  pid <- coded$PID
-  start <- coded$ACTIVE_START_DAY
-  end <- coded$ACTIVE_END_DAY
-  day <- coded$DAY_IN_STUDY
-
-  # Person-days by study phase.
-  person_days <- data.frame(
-    phase = levels(phase),
-    scheduled = as.vector(table(phase)),
-    observed = as.vector(tapply(X = observed, INDEX = phase, FUN = sum)),
-    participants_scheduled = as.vector(
-      tapply(X = pid, INDEX = phase, FUN = function(x) {
-        length(unique(x))
-      })
-    ),
-    participants_observed = as.vector(
-      tapply(X = pid[observed], INDEX = phase[observed], FUN = function(x) {
-        length(unique(x))
-      })
-    ),
-    stringsAsFactors = FALSE
-  )
-  person_days$observed_fraction <- person_days$observed / person_days$scheduled
-
-  # Reports with the active-intervention indicator equal to one.
-  active_one <- !is.na(daily$ACTIVE_WORK) & daily$ACTIVE_WORK == 1
-  n_active_reports <- as.vector(tapply(X = active_one, INDEX = daily$PID, FUN = sum))
-  first <- !duplicated(pid)
-  active_length <- end[first] - start[first] + 1
-  observed_post <- as.vector(
-    tapply(X = observed & phase == "post", INDEX = pid, FUN = sum)
-  )
-  one_day <- which(active_length == 1)
-  one_day_cases <- lapply(
-    X = one_day,
-    FUN = function(i) {
-      rows <- pid == pid[first][i]
-      list(
-        active_length = active_length[i],
-        n_active_reports = n_active_reports[i],
-        last_observed_day = max(day[rows & observed]),
-        active_start_day = start[first][i],
-        observed_days = as.vector(
-          tapply(X = observed[rows], INDEX = phase[rows], FUN = sum)
-        ),
-        scheduled_days = as.vector(table(phase[rows]))
-      )
-    }
-  )
-  active_reports <- list(
-    n_participants = length(n_active_reports),
-    few_reports = few_reports,
-    n_few_reports = sum(n_active_reports < few_reports),
-    n_active_reports = summary(n_active_reports),
-    n_active_reports_table = table(n_active_reports),
-    active_length = summary(active_length),
-    n_no_observed_post = sum(observed_post == 0),
-    n_no_observed_post_few_reports = sum(
-      observed_post == 0 & n_active_reports < few_reports
-    ),
-    one_day_cases = one_day_cases
-  )
-
-  # Missing indicators against observed analysis variables.
-  missing_work <- is.na(daily$ACTIVE_WORK)
-  missing_all <- is.na(daily$ACTIVE_ALL)
-  inside <- day >= start & day <= end
-  indicator_check <- list(
-    n_person_days = nrow(daily),
-    n_missing_active_work = sum(missing_work),
-    n_missing_active_all = sum(missing_all),
-    n_missing_on_observed_day = sum((missing_work | missing_all) & observed),
-    n_observed_person_days = sum(observed),
-    n_work_zero_inside_window = sum(!missing_work & daily$ACTIVE_WORK == 0 & inside),
-    n_all_zero_after_start = sum(!missing_all & daily$ACTIVE_ALL == 0 & day >= start),
-    n_all_one_before_start = sum(!missing_all & daily$ACTIVE_ALL == 1 & day < start)
-  )
-  if (indicator_check$n_missing_on_observed_day > 0L) {
-    stop(
-      indicator_check$n_missing_on_observed_day,
-      " missing intervention indicators fall on days with an observed variable."
-    )
-  }
-
-  # Descriptives for the Method.
-  analysis <- c("PE10", "NE10", "DAILYMED_INF", "DAILYINT")
-  complete <- stats::complete.cases(coded[, analysis])
-  complete_days <- as.vector(tapply(X = complete, INDEX = pid, FUN = sum))
-  lengths <- data.frame(
-    pre = start[first] - 1,
-    active = end[first] - start[first] + 1,
-    post = max(day) - end[first]
-  )
-  length_summary <- sapply(
-    X = lengths,
-    FUN = function(x) {
-      c(
-        median = stats::median(x),
-        q1 = unname(stats::quantile(x = x, probs = 0.25)),
-        q3 = unname(stats::quantile(x = x, probs = 0.75)),
-        min = min(x),
-        max = max(x)
-      )
-    }
-  )
-  measures <- sapply(
-    X = analysis,
-    FUN = function(x) {
-      y <- coded[[x]]
-      c(
-        mean = mean(y, na.rm = TRUE),
-        sd = stats::sd(y, na.rm = TRUE),
-        min = min(y, na.rm = TRUE),
-        max = max(y, na.rm = TRUE)
-      )
-    }
-  )
-  items <- list(
-    PE10 = paste0(
-      "DAILYDES_",
-      c("AMUSE", "AWE", "GRATE", "HOPE", "INSP", "INTER", "GLAD", "LOVE", "PROUD", "SERE")
-    ),
-    NE10 = paste0(
-      "DAILYDES_",
-      c("ANGRY", "ASHM", "SCORN", "DISG", "EMB", "GUILT", "HATE", "SAD", "SCARE", "STRE")
-    )
-  )
-  alpha <- function(covariance) {
-    k <- ncol(covariance)
-    k / (k - 1) * (1 - sum(diag(covariance)) / sum(covariance))
-  }
-  multilevel_alpha <- sapply(
-    X = items,
-    FUN = function(cols) {
-      x <- as.matrix(coded[, cols])
-      person_means <- apply(
-        X = x,
-        MARGIN = 2,
-        FUN = function(y) {
-          tapply(X = y, INDEX = pid, FUN = mean, na.rm = TRUE)
-        }
-      )
-      centered <- x - person_means[match(x = pid, table = rownames(person_means)), ]
-      c(
-        within = alpha(covariance = stats::cov(x = centered, use = "pairwise.complete.obs")),
-        between = alpha(covariance = stats::cov(x = person_means, use = "pairwise.complete.obs"))
-      )
-    }
-  )
-  descriptives <- list(
-    n_participants = length(unique(pid)),
-    n_days = max(day),
-    n_person_days = nrow(coded),
-    n_biweekly = sum(daily$BIWEEKLY == 1, na.rm = TRUE),
-    n_any_observed = sum(observed),
-    n_complete = sum(complete),
-    complete_days = c(
-      mean = mean(complete_days),
-      sd = stats::sd(complete_days),
-      median = stats::median(complete_days)
-    ),
-    phase_lengths = length_summary,
-    measures = measures,
-    multilevel_alpha = multilevel_alpha
-  )
-
-  out_dir <- file.path(root$find_file(".setup"), "data-analysis", "results", "derived")
-  saveRDS(object = descriptives, file = file.path(out_dir, "D_descriptives.Rds"))
-  saveRDS(object = person_days, file = file.path(out_dir, "F2_person_days.Rds"))
-  saveRDS(object = active_reports, file = file.path(out_dir, "F2_active_reports.Rds"))
-  saveRDS(object = indicator_check, file = file.path(out_dir, "F2_indicator_check.Rds"))
-
-  # Raster: participants (rows, ordered by active start and length) by study day.
-  # Colour codes study phase (Okabe-Ito); observed days are dark, unobserved light.
-  ids <- unique(pid)
-  order_ids <- ids[order(start[first], active_length)]
-  grid <- matrix(
-    data = NA_integer_,
-    nrow = length(order_ids),
-    ncol = max(day)
-  )
-  row_of <- match(x = pid, table = order_ids)
-  grid[cbind(row_of, day)] <- (as.integer(phase) - 1L) * 2L + ifelse(observed, 2L, 1L)
-  okabe_ito <- grDevices::palette.colors(n = 8, palette = "Okabe-Ito")
-  phase_cols <- unname(okabe_ito[2:4])
-  light <- vapply(
-    X = phase_cols,
-    FUN = function(col) {
-      grDevices::colorRampPalette(colors = c("white", col))(5)[2]
-    },
-    FUN.VALUE = character(1)
-  )
-  cols <- as.vector(rbind(light, phase_cols))
-  output <- root$find_file(".setup", "latex", "figures", "pdf")
-  grDevices::pdf(
-    file = file.path(output, "emotion-schedule-raster.pdf"),
-    width = 6.5,
-    height = 6.5
-  )
-  graphics::par(mar = c(6.2, 4.2, 0.6, 0.6), mgp = c(2.4, 0.7, 0))
-  graphics::image(
-    x = seq_len(ncol(grid)),
-    y = seq_len(nrow(grid)),
-    z = t(grid),
-    col = cols,
-    breaks = seq(from = 0.5, to = 6.5, by = 1),
-    xlab = "Study day",
-    ylab = "Participant (ordered by start of active intervention)",
-    yaxt = "n",
-    las = 1,
-    useRaster = TRUE
-  )
-  graphics::legend(
-    x = "bottom",
-    inset = c(0, -0.2),
-    xpd = TRUE,
-    ncol = 3,
-    bty = "n",
-    cex = 0.75,
-    fill = cols,
-    legend = paste(
-      rep(x = c("Pre-intervention", "Active intervention", "Post-intervention"), each = 2),
-      rep(x = c("(no report)", "(report)"), times = 3)
-    )
-  )
-  grDevices::dev.off()
-  invisible(list(
-    person_days = person_days,
-    active_reports = active_reports,
-    indicator_check = indicator_check
-  ))
-}
-data_analysis_schedule_checks()
-rm(data_analysis_schedule_checks)
-```
-
-## Derived Quantities
-
-`.setup/data-analysis/data-analysis-006-revision-derived-quantities.R`
-
-Fits no model. From the saved static and study-phase fits it computes the likelihood-ratio comparison, the between-person and innovation covariances and correlations with intervals, Monte Carlo impulse responses and half-lives, the variance decomposition by variable, and Wald *p* values with the Benjamini--Hochberg adjustment across the cross-regressive paths. The Monte Carlo draws use the Cholesky factor of the parameter covariance matrix, so a seed gives the same draws on any machine.
-
-
-``` r
-# Derived quantities for the EMO-2026-2640 revision (A1-A6 in
-# .setup/ai/specs/2026-11-13-emo-revision-final-plan.md).
-#
-# This script does NOT fit models. It reads the saved fits written by scripts
-# 001 (static) and 003 (phase-specific) from .setup/data-analysis/results/
-# (data-analysis-results-io.R), then computes:
-#   A1  static versus phase-specific comparison (LRT, AIC, BIC, B side by side)
-#   A2  Sigma_u and Psi with standard errors and CIs; correlations with CIs
-#   A3  Monte Carlo impulse responses, half-lives, standardized CR paths
-#   A4  variance decomposition (between person, study phase, daily) by process
-#   A6  Wald p values with Benjamini-Hochberg adjustment
-#
-# The Monte Carlo draws use the Cholesky factor of the parameter covariance
-# matrix, so the same seed gives the same draws on any machine.
-#
-# make all sources it (rProject::DataAnalysis()). It needs the private fit
-# results (meta, estimates, inference, multistart, analysis-data); without the
-# phase-specific fit it skips with a message.
-
-data_analysis_revision_derived <- function(n_draws = 10000L,
-                                           seed = 20261113L,
-                                           horizon = 14L,
-                                           level = 0.95) {
-  root <- rprojroot::is_rstudio_project
-  source(root$find_file(".setup", "data-analysis", "data-analysis-results-io.R"))
-  z_crit <- stats::qnorm(1 - (1 - level) / 2)
-
-  read_fit <- function(tag) {
-    answer <- set_point_read_results(
-      tag = tag,
-      parts = c("meta", "estimates", "inference", "multistart", "analysis-data"),
-      root = root
-    )
-    if (is.null(answer)) {
-      message("Fit not found, skipped: ", tag)
-    }
-    answer
-  }
-
-  fit_static <- read_fit("static")
-  fit_phase <- read_fit("phase")
-  if (is.null(fit_phase)) {
-    message("Skipped: the phase-specific fit (script 003) is not available.")
-    return(invisible(NULL))
-  }
-
-  observed <- fit_phase$observed
-  k <- length(observed)
-  coef_phase <- fit_phase$coefficients
-  v_phase <- fit_phase$parameter_diagnostics$vcov
-
-  if (is.null(v_phase) || !all(names(coef_phase) %in% rownames(v_phase))) {
-    stop("The phase fit has no usable parameter covariance matrix.")
-  }
-
-  ## -- helpers --------------------------------------------------------------
-  pair_names <- function(prefix) {
-    out <- matrix("", nrow = k, ncol = k)
-    for (r in seq_len(k)) {
-      for (c in seq_len(r)) {
-        out[r, c] <- out[c, r] <- paste0(prefix, "_", r, "_", c)
-      }
-    }
-    out
-  }
-  psi_names <- pair_names("psi")
-  tau_names <- pair_names("tau_kappa")
-  beta_names <- matrix(
-    paste0("beta_", rep(seq_len(k), each = k), "_", rep(seq_len(k), times = k)),
-    nrow = k,
-    byrow = TRUE
-  )
-  delta_i_names <- paste0("delta_", seq_len(k), "_I")
-  delta_p_names <- paste0("delta_", seq_len(k), "_P")
-
-  build_matrix <- function(names_matrix, estimates) {
-    out <- matrix(estimates[names_matrix], nrow = k, ncol = k)
-    dimnames(out) <- list(observed, observed)
-    out
-  }
-
-  stationary_cov <- function(b, psi) {
-    vec_psi <- as.vector(psi)
-    sol <- solve(diag(k * k) - kronecker(b, b), vec_psi)
-    out <- matrix(sol, nrow = k, ncol = k)
-    (out + t(out)) / 2
-  }
-
-  is_pd <- function(x) {
-    all(eigen(x, symmetric = TRUE, only.values = TRUE)$values > 0)
-  }
-
-  ## Delta-method SE and CI of g(theta) using a numerical gradient.
-  delta_method <- function(g, theta, v_sub, step = 1e-6) {
-    est <- g(theta)
-    grad <- vapply(
-      X = seq_along(theta),
-      FUN = function(i) {
-        up <- theta
-        dn <- theta
-        h <- step * max(1, abs(theta[i]))
-        up[i] <- up[i] + h
-        dn[i] <- dn[i] - h
-        (g(up) - g(dn)) / (2 * h)
-      },
-      FUN.VALUE = numeric(1)
-    )
-    se <- sqrt(as.numeric(t(grad) %*% v_sub %*% grad))
-    c(estimate = est, se = se, lower = est - z_crit * se, upper = est + z_crit * se)
-  }
-
-  ## -- A2: Sigma_u and Psi with SEs/CIs, correlations -----------------------
-  cov_table <- function(names_matrix, label) {
-    rows <- list()
-    for (r in seq_len(k)) {
-      for (c in seq_len(r)) {
-        nm <- names_matrix[r, c]
-        est <- coef_phase[[nm]]
-        se <- sqrt(v_phase[nm, nm])
-        rows[[length(rows) + 1L]] <- data.frame(
-          matrix = label,
-          row = observed[r],
-          column = observed[c],
-          parameter = nm,
-          estimate = est,
-          se = se,
-          lower_95 = est - z_crit * se,
-          upper_95 = est + z_crit * se,
-          p_value = 2 * stats::pnorm(-abs(est / se)),
-          stringsAsFactors = FALSE
-        )
-      }
-    }
-    do.call(what = rbind, args = rows)
-  }
-
-  cor_table <- function(names_matrix, label) {
-    sel <- unique(as.vector(names_matrix))
-    theta <- coef_phase[sel]
-    v_sub <- v_phase[sel, sel, drop = FALSE]
-    rows <- list()
-    for (r in 2:k) {
-      for (c in seq_len(r - 1L)) {
-        g <- function(par) {
-          cov_value <- par[[names_matrix[r, c]]]
-          cov_value / sqrt(par[[names_matrix[r, r]]] * par[[names_matrix[c, c]]])
-        }
-        dm <- delta_method(g = g, theta = theta, v_sub = v_sub)
-        ## Fisher z interval keeps the CI inside (-1, 1).
-        fz <- atanh(dm[["estimate"]])
-        fz_se <- dm[["se"]] / (1 - dm[["estimate"]]^2)
-        rows[[length(rows) + 1L]] <- data.frame(
-          matrix = label,
-          row = observed[r],
-          column = observed[c],
-          estimate = dm[["estimate"]],
-          se = dm[["se"]],
-          lower_95 = tanh(fz - z_crit * fz_se),
-          upper_95 = tanh(fz + z_crit * fz_se),
-          stringsAsFactors = FALSE
-        )
-      }
-    }
-    do.call(what = rbind, args = rows)
-  }
-
-  table_covariances <- rbind(
-    cov_table(names_matrix = tau_names, label = "Sigma_u"),
-    cov_table(names_matrix = psi_names, label = "Psi")
-  )
-  table_correlations <- rbind(
-    cor_table(names_matrix = tau_names, label = "Sigma_u"),
-    cor_table(names_matrix = psi_names, label = "Psi")
-  )
-
-  ## -- Monte Carlo draws (A3, A4) -------------------------------------------
-  mc_names <- unique(c(
-    as.vector(beta_names), as.vector(psi_names), as.vector(tau_names),
-    delta_i_names, delta_p_names
-  ))
-  mc_mean <- coef_phase[mc_names]
-  mc_v <- v_phase[mc_names, mc_names, drop = FALSE]
-  mc_v <- (mc_v + t(mc_v)) / 2
-  mc_root <- chol(mc_v)
-  set.seed(seed)
-  z_draws <- matrix(stats::rnorm(n_draws * length(mc_names)), nrow = n_draws)
-  draws <- sweep(z_draws %*% mc_root, 2, mc_mean, "+")
-  colnames(draws) <- mc_names
-
-  ## Phase proportions of analyzed person-days, per process.
-  dat <- fit_phase$data
-  phase_share <- vapply(
-    X = observed,
-    FUN = function(v) {
-      keep <- !is.na(dat[[v]]) & !is.na(dat$PHASE)
-      c(
-        I = mean(dat$PHASE[keep] == "intervention"),
-        P = mean(dat$PHASE[keep] == "post")
-      )
-    },
-    FUN.VALUE = numeric(2)
-  )
-
-  summarize_draws <- function(x) {
-    c(
-      estimate = NA_real_,
-      lower_95 = unname(stats::quantile(x, probs = (1 - level) / 2, na.rm = TRUE)),
-      upper_95 = unname(stats::quantile(x, probs = 1 - (1 - level) / 2, na.rm = TRUE))
-    )
-  }
-
-  point <- function(par) {
-    b <- build_matrix(beta_names, par)
-    psi <- build_matrix(psi_names, par)
-    ok <- max(Mod(eigen(b, only.values = TRUE)$values)) < 1 && is_pd(psi)
-    if (!ok) {
-      return(NULL)
-    }
-    sigma_z <- stationary_cov(b = b, psi = psi)
-    sd_z <- sqrt(diag(sigma_z))
-    irf <- array(
-      NA_real_,
-      dim = c(horizon + 1L, k, k),
-      dimnames = list(h = 0:horizon, response = observed, shock = observed)
-    )
-    irf_unit <- irf
-    power <- diag(k)
-    for (h in 0:horizon) {
-      for (j in seq_len(k)) {
-        irf[h + 1L, , j] <- (power %*% (sqrt(psi[j, j]) * diag(k)[, j]))
-        irf_unit[h + 1L, , j] <- power %*% diag(k)[, j]
-      }
-      power <- b %*% power
-    }
-    cumulative_7 <- apply(irf_unit[2:8, , , drop = FALSE], c(2, 3), sum)
-    spectral_radius <- max(Mod(eigen(b, only.values = TRUE)$values))
-    std_cr <- b * outer(1 / sd_z, sd_z)
-    half_life <- log(0.5) / log(abs(diag(b)))
-    half_life[diag(b) <= 0] <- NA_real_
-    vd <- vapply(
-      X = seq_len(k),
-      FUN = function(j) {
-        d_i <- par[[delta_i_names[j]]]
-        d_p <- par[[delta_p_names[j]]]
-        p_i <- phase_share["I", j]
-        p_p <- phase_share["P", j]
-        between <- par[[tau_names[j, j]]]
-        phase <- p_i * d_i^2 + p_p * d_p^2 - (p_i * d_i + p_p * d_p)^2
-        daily <- sigma_z[j, j]
-        c(between = between, study_phase = phase, daily = daily)
-      },
-      FUN.VALUE = numeric(3)
-    )
-    colnames(vd) <- observed
-    list(
-      irf = irf, irf_unit = irf_unit, cumulative_7 = cumulative_7,
-      spectral_radius = spectral_radius, std_cr = std_cr,
-      half_life = half_life, vd = vd, sd_z = sd_z, sigma_z = sigma_z
-    )
-  }
-
-  est_point <- point(par = coef_phase)
-  if (is.null(est_point)) {
-    stop("The point estimate is unstable or Psi is not positive definite.")
-  }
-
-  draw_results <- lapply(
-    X = seq_len(n_draws),
-    FUN = function(i) {
-      point(par = draws[i, ])
-    }
-  )
-  n_ok <- sum(!vapply(X = draw_results, FUN = is.null, FUN.VALUE = logical(1)))
-  draw_results <- draw_results[!vapply(X = draw_results, FUN = is.null, FUN.VALUE = logical(1))]
-
-  stack <- function(extract) {
-    simplify2array(lapply(X = draw_results, FUN = extract))
-  }
-  band <- function(arr, est) {
-    lo <- apply(arr, seq_along(dim(arr))[-length(dim(arr))], stats::quantile,
-      probs = (1 - level) / 2, na.rm = TRUE
-    )
-    hi <- apply(arr, seq_along(dim(arr))[-length(dim(arr))], stats::quantile,
-      probs = 1 - (1 - level) / 2, na.rm = TRUE
-    )
-    list(estimate = est, lower_95 = lo, upper_95 = hi)
-  }
-
-  irf_band <- band(arr = stack(function(x) x$irf), est = est_point$irf)
-  irf_unit_band <- band(arr = stack(function(x) x$irf_unit), est = est_point$irf_unit)
-  cumulative_7_band <- band(arr = stack(function(x) x$cumulative_7), est = est_point$cumulative_7)
-  rho_draws <- vapply(X = draw_results, FUN = function(x) x$spectral_radius, FUN.VALUE = numeric(1))
-  spectral_radius_band <- c(
-    estimate = est_point$spectral_radius,
-    lower_95 = unname(stats::quantile(rho_draws, probs = (1 - level) / 2)),
-    upper_95 = unname(stats::quantile(rho_draws, probs = 1 - (1 - level) / 2))
-  )
-  std_cr_band <- band(arr = stack(function(x) x$std_cr), est = est_point$std_cr)
-  half_life_band <- band(arr = stack(function(x) x$half_life), est = est_point$half_life)
-
-  ## A4 shares: share = component / (between + study phase + daily).
-  share <- function(vd) {
-    sweep(vd, 2, colSums(vd), "/")
-  }
-  share_draws <- stack(function(x) share(x$vd))
-  share_band <- band(arr = share_draws, est = share(est_point$vd))
-  variance_band <- band(arr = stack(function(x) x$vd), est = est_point$vd)
-
-  ## -- A6: exact p values and BH ----------------------------------------------
-  cross_beta <- setdiff(as.vector(t(beta_names)), diag(beta_names))
-  adjust_family <- function(par_names, label) {
-    est <- coef_phase[par_names]
-    se <- sqrt(diag(v_phase[par_names, par_names, drop = FALSE]))
-    p <- 2 * stats::pnorm(-abs(est / se))
-    data.frame(
-      family = label,
-      parameter = par_names,
-      estimate = unname(est),
-      se = unname(se),
-      lower_95 = unname(est - z_crit * se),
-      upper_95 = unname(est + z_crit * se),
-      z = unname(est / se),
-      p_exact = unname(p),
-      p_bh = stats::p.adjust(p = p, method = "BH"),
-      stringsAsFactors = FALSE
-    )
-  }
-  table_adjusted <- rbind(
-    adjust_family(par_names = cross_beta, label = "CR paths (12)"),
-    adjust_family(par_names = c(delta_i_names, delta_p_names), label = "Phase shifts (8)"),
-    adjust_family(par_names = diag(beta_names), label = "AR paths (4)")
-  )
-
-  ## -- A1: static versus phase-specific -------------------------------------
-  table_a1 <- NULL
-  table_b_side <- NULL
-  if (!is.null(fit_static)) {
-    n_obs <- sum(rowSums(!is.na(as.matrix(fit_phase$data[observed]))) > 0L)
-    same_rows <- identical(nrow(fit_static$data), nrow(fit_phase$data))
-    nll_s <- fit_static$final_neg_log_likelihood
-    nll_p <- fit_phase$final_neg_log_likelihood
-    k_s <- fit_static$number_free_parameters
-    k_p <- fit_phase$number_free_parameters
-    lrt <- 2 * (nll_s - nll_p)
-    table_a1 <- data.frame(
-      model = c("static", "phase_specific"),
-      neg_log_likelihood = c(nll_s, nll_p),
-      n_parameters = c(k_s, k_p),
-      AIC = c(2 * nll_s + 2 * k_s, 2 * nll_p + 2 * k_p),
-      BIC = c(2 * nll_s + k_s * log(n_obs), 2 * nll_p + k_p * log(n_obs)),
-      same_data_rows = same_rows,
-      lrt_chisq = c(NA_real_, lrt),
-      lrt_df = c(NA_real_, k_p - k_s),
-      lrt_p = c(NA_real_, stats::pchisq(q = lrt, df = k_p - k_s, lower.tail = FALSE)),
-      stringsAsFactors = FALSE
-    )
-    coef_s <- fit_static$coefficients
-    v_s <- fit_static$parameter_diagnostics$vcov
-    b_names <- as.vector(t(beta_names))
-    table_b_side <- data.frame(
-      parameter = b_names,
-      static = unname(coef_s[b_names]),
-      static_se = unname(sqrt(diag(v_s[b_names, b_names]))),
-      phase_specific = unname(coef_phase[b_names]),
-      phase_se = unname(sqrt(diag(v_phase[b_names, b_names]))),
-      stringsAsFactors = FALSE
-    )
-    table_b_side$difference <- table_b_side$static - table_b_side$phase_specific
-    table_a1_spectral <- c(
-      static = fit_static$spectral_radius_B,
-      phase_specific = fit_phase$spectral_radius_B
-    )
-  } else {
-    table_a1_spectral <- NULL
-  }
-
-  results <- list(
-    created = Sys.time(),
-    settings = list(
-      n_draws = n_draws, n_draws_used = n_ok, seed = seed,
-      horizon = horizon, level = level
-    ),
-    observed = observed,
-    A1_model_comparison = table_a1,
-    A1_spectral_radius = table_a1_spectral,
-    A1_B_side_by_side = table_b_side,
-    A2_covariances = table_covariances,
-    A2_correlations = table_correlations,
-    A3_impulse_response = irf_band,
-    A3_impulse_response_unit = irf_unit_band,
-    A3_cumulative_7day_unit = cumulative_7_band,
-    A3_spectral_radius = spectral_radius_band,
-    A3_standardized_cr = std_cr_band,
-    A3_half_life = half_life_band,
-    A4_variance_components = variance_band,
-    A4_variance_shares = share_band,
-    A6_adjusted_p = table_adjusted
-  )
-
-  output <- set_point_save_derived(results = results, root = root)
-  message("Saved: ", output, " (", n_ok, " of ", n_draws, " Monte Carlo draws usable)")
-
-  print(table_a1)
-  print(table_adjusted, digits = 3)
-  print(share_band$estimate, digits = 3)
-
-  invisible(results)
-}
-
-data_analysis_revision_derived()
-rm(data_analysis_revision_derived)
-```
-
-## Impulse-Response Figure
-
-`.setup/data-analysis/data-analysis-007-impulse-response-figure.R`
-
-Draws the response over the following days to a deviation of one scale point in the predictor, with 95% Monte Carlo bands, from the output of the derived-quantities script.
-
-
-``` r
-# Impulse-response figure for the EMO-2026-2640 revision (Reviewer 2, point 9).
-# Reads the Monte Carlo bands written by data-analysis-006 and draws the
-# next-day-onward response of the focal pairs to a one-unit deviation (one
-# response category or scale point) in the predictor, with 95% Monte Carlo bands.
-data_analysis_impulse_response_figure <- function(horizon = 10L) {
-  root <- rprojroot::is_rstudio_project
-  source(root$find_file(".setup", "data-analysis", "data-analysis-results-io.R"))
-  results <- set_point_read_derived(root = root)
-  unit <- results$A3_impulse_response_unit
-  if (is.null(unit)) {
-    message("Skipped: no derived results (script 006).")
-    return(invisible(NULL))
-  }
-  panels <- list(
-    list(
-      response = "PE10", shock = "DAILYMED_INF",
-      title = "(a) Practice to positive emotions", ylab = "Positive emotions"
-    ),
-    list(
-      response = "NE10", shock = "DAILYMED_INF",
-      title = "(b) Practice to negative emotions", ylab = "Negative emotions"
-    ),
-    list(
-      response = "DAILYMED_INF", shock = "PE10",
-      title = "(c) Positive emotions to practice", ylab = "Informal practice"
-    ),
-    list(
-      response = "PE10", shock = "NE10",
-      title = "(d) Negative emotions to positive emotions", ylab = "Positive emotions"
-    ),
-    list(
-      response = "DAILYINT", shock = "NE10",
-      title = "(e) Negative emotions to social integration", ylab = "Social integration"
-    )
-  )
-  output <- root$find_file(".setup", "latex", "figures", "pdf")
-  grDevices::pdf(
-    file = file.path(output, "emotion-impulse-response.pdf"),
-    width = 7.5,
-    height = 4.6
-  )
-  graphics::par(mfrow = c(2, 3), mar = c(3.6, 5.0, 2.6, 0.8), mgp = c(2.3, 0.7, 0))
-  days <- seq_len(horizon)
-  for (panel in panels) {
-    est <- unit$estimate[days + 1L, panel$response, panel$shock]
-    lo <- unit$lower_95[days + 1L, panel$response, panel$shock]
-    hi <- unit$upper_95[days + 1L, panel$response, panel$shock]
-    graphics::plot(
-      x = days, y = est, type = "n", ylim = range(c(lo, hi, 0)),
-      xlab = "Days after the deviation", ylab = "Response (outcome units)",
-      main = panel$title, cex.main = 0.75, las = 1
-    )
-    graphics::polygon(
-      x = c(days, rev(days)), y = c(lo, rev(hi)),
-      col = grDevices::grey(0.85), border = NA
-    )
-    graphics::abline(h = 0, lty = 2, col = "grey40")
-    graphics::lines(x = days, y = est, lwd = 2)
-  }
-  graphics::plot.new()
-  graphics::text(
-    x = 0.5, y = 0.5, cex = 0.8,
-    labels = paste(
-      "Lines: estimated response to a one-unit\ndeviation at day 0 in the predictor.",
-      "Gray bands: 95% Monte Carlo\nintervals (10,000 draws).",
-      sep = "\n"
-    )
-  )
-  grDevices::dev.off()
-  invisible(NULL)
-}
-data_analysis_impulse_response_figure()
-rm(data_analysis_impulse_response_figure)
-```
-
-## Supplemental Tables
-
-`.setup/data-analysis/data-analysis-008-supplement-tables.R`
-
-Writes the tables of the supplement as a LaTeX fragment from the derived quantities.
-
-
-``` r
-# LaTeX table fragments for the supplement of the EMO-2026-2640 revision.
-# Reads the derived quantities (script 006; skips without them) and writes
-# .setup/data-analysis/results/derived/supplement-tables.tex,
-# a fragment outside .setup/latex/ (make latex compiles every .tex there).
-data_analysis_supplement_tables <- function() {
-  root <- rprojroot::is_rstudio_project
-  source(root$find_file(".setup", "data-analysis", "data-analysis-results-io.R"))
-  r <- set_point_read_derived(root = root)
-  if (is.null(r$A6_adjusted_p)) {
-    message("Skipped: no derived results (script 006).")
-    return(invisible(NULL))
-  }
-  labels <- c(PE10 = "PE", NE10 = "NE", DAILYMED_INF = "IMP", DAILYINT = "SI")
-  f3 <- function(x) {
-    out <- sprintf("%.3f", x)
-    out <- sub("^(-?)0\\.", "\\1.", out)
-    sub("^-", "$-$", out)
-  }
-  s3 <- function(x) {
-    sub("^0\\.", ".", sprintf("%.3f", x))
-  }
-  f2 <- function(x) {
-    sub("^-", "$-$", sprintf("%.2f", x))
-  }
-  f1 <- function(x) {
-    sprintf("%.1f", x)
-  }
-  fp <- function(p) {
-    vapply(
-      X = p,
-      FUN = function(x) {
-        if (x < 1e-300) {
-          "$< 10^{-300}$"
-        } else if (x >= .001) {
-          sub("^0", "", sprintf("%.3f", x))
-        } else {
-          e <- floor(log10(x))
-          sprintf("$%.1f \\times 10^{%d}$", x / 10^e, as.integer(e))
-        }
-      },
-      FUN.VALUE = character(1)
-    )
-  }
-  ci <- function(lo, hi, fmt = f3) {
-    paste0("[", fmt(lo), ", ", fmt(hi), "]")
-  }
-  out <- character(0)
-  add <- function(...) {
-    out <<- c(out, paste0(...))
-  }
-  header <- function(label, caption, spec, columns, note) {
-    add("\\begin{table}[htbp]")
-    add("\\centering")
-    add("\\caption{", caption, "}")
-    add("\\label{", label, "}")
-    add("\\begin{threeparttable}")
-    add("\\begin{tabular}{", spec, "}")
-    add("\\toprule")
-    add(columns, " \\\\")
-    add("\\midrule")
-    note_text <<- note
-  }
-  footer <- function() {
-    add("\\bottomrule")
-    add("\\end{tabular}")
-    add("\\begin{tablenotes}[para,flushleft]")
-    add("\\item \\textit{Note.} ", note_text)
-    add("\\end{tablenotes}")
-    add("\\end{threeparttable}")
-    add("\\end{table}")
-    add("")
-  }
-
-  ## S1: static versus study-phase
-  a1 <- r$A1_model_comparison
-  # person-days behind the BIC of script 006: BIC = 2 * nll + k * log(n)
-  n_obs <- round(exp((a1$BIC[2] - 2 * a1$neg_log_likelihood[2]) / a1$n_parameters[2]))
-  lrt_p <- if (a1$lrt_p[2] < .001) "$<.001$" else paste0("$", s3(a1$lrt_p[2]), "$")
-  header(
-    "tab:manEmotionMultipleTimescales-s-comparison", "Static Versus Study-Phase Set-Point Model", "lrrrrr",
-    paste0("Model & Parameters & $-\\log L$ & AIC & BIC & $\\chi^2(", a1$lrt_df[2], ")$, $p$"),
-    paste0(
-      "BIC uses the ", format(n_obs, big.mark = ","),
-      " person-days with at least one observed variable. The static model constrains all study-phase shifts to zero. Spectral radius of $\\boldsymbol{B}$: ",
-      f3(r$A1_spectral_radius["static"]), " (static), ", f3(r$A1_spectral_radius["phase_specific"]), " (study phase)."
-    )
-  )
-  add(
-    "Static & ", a1$n_parameters[1], " & ", format(round(a1$neg_log_likelihood[1], 1), big.mark = ","), " & ",
-    format(round(a1$AIC[1]), big.mark = ","), " & ", format(round(a1$BIC[1]), big.mark = ","), " & \\\\"
-  )
-  add(
-    "Study phase & ", a1$n_parameters[2], " & ", format(round(a1$neg_log_likelihood[2], 1), big.mark = ","), " & ",
-    format(round(a1$AIC[2]), big.mark = ","), " & ", format(round(a1$BIC[2]), big.mark = ","),
-    " & ", format(round(a1$lrt_chisq[2], 1), big.mark = ","), ", ", lrt_p, " \\\\"
-  )
-  footer()
-
-  ## S2: B side by side
-  b <- r$A1_B_side_by_side
-  header(
-    "tab:manEmotionMultipleTimescales-s-b-side", "Autoregressive and Cross-Regressive Coefficients Under the Static and Study-Phase Models",
-    "lrrr", "Coefficient (outcome $\\leftarrow$ predictor) & Static (\\textit{SE}) & Study phase (\\textit{SE}) & Difference",
-    "PE = positive emotions; NE = negative emotions; IMP = informal meditation practice; SI = social integration. Difference = static minus study phase."
-  )
-  nm <- c("PE", "NE", "IMP", "SI")
-  for (i in seq_len(nrow(b))) {
-    idx <- as.integer(strsplit(sub("beta_", "", b$parameter[i]), "_")[[1]])
-    lab <- paste0(nm[idx[1]], " $\\leftarrow$ ", nm[idx[2]], if (idx[1] == idx[2]) " (AR)" else "")
-    add(
-      lab, " & ", f3(b$static[i]), " (", s3(b$static_se[i]), ") & ",
-      f3(b$phase_specific[i]), " (", s3(b$phase_se[i]), ") & ", f3(b$difference[i]), " \\\\"
-    )
-  }
-  footer()
-
-  ## S3: variance components and shares
-  vc <- r$A4_variance_components$estimate
-  sh <- r$A4_variance_shares
-  header(
-    "tab:manEmotionMultipleTimescales-s-variance", "Variance by Timescale", "llrrr",
-    "Process & Component & Variance & Share (\\%) & 95\\% CI",
-    "Between person = variance of the random set points; study phase = variance of the study-phase set point over observed person-days; daily = stationary variance of the daily deviations. The fixed measurement-error variance (.0001) is excluded. Intervals are Monte Carlo percentile intervals (10,000 draws)."
-  )
-  comp <- c(between = "Between person", study_phase = "Study phase", daily = "Daily")
-  for (v in names(labels)) {
-    for (cn in names(comp)) {
-      add(
-        if (cn == "between") labels[[v]] else "", " & ", comp[[cn]], " & ", f3(vc[cn, v]), " & ",
-        f1(100 * sh$estimate[cn, v]), " & ", ci(100 * sh$lower_95[cn, v], 100 * sh$upper_95[cn, v], f1), " \\\\"
-      )
-    }
-  }
-  footer()
-
-  ## S4: Sigma_u and Psi
-  cv <- r$A2_covariances
-  cr <- r$A2_correlations
-  header(
-    "tab:manEmotionMultipleTimescales-s-covariances", "Between-Person and Innovation Covariance Matrices", "llrrrr",
-    "Matrix & Entry & Estimate & \\textit{SE} & 95\\% CI & Correlation [95\\% CI]",
-    "$\\boldsymbol{\\Sigma}_{u}$ = covariance of the random pre-intervention set points; $\\boldsymbol{\\Psi}_{\\eta}$ = covariance of the daily innovations. Intervals for covariances are Wald intervals; intervals for correlations use the delta method with a Fisher $z$ transformation. PE = positive emotions; NE = negative emotions; IMP = informal meditation practice; SI = social integration."
-  )
-  for (i in seq_len(nrow(cv))) {
-    mat <- if (cv$matrix[i] == "Sigma_u") "$\\boldsymbol{\\Sigma}_{u}$" else "$\\boldsymbol{\\Psi}_{\\eta}$"
-    entry <- if (cv$row[i] == cv$column[i]) paste0("Var(", labels[[cv$row[i]]], ")") else paste0("Cov(", labels[[cv$row[i]]], ", ", labels[[cv$column[i]]], ")")
-    k <- which(cr$matrix == cv$matrix[i] & cr$row == cv$row[i] & cr$column == cv$column[i])
-    corr <- if (length(k) == 1L) paste0(f3(cr$estimate[k]), " ", ci(cr$lower_95[k], cr$upper_95[k])) else ""
-    add(
-      if (cv$row[i] == cv$column[i] && cv$row[i] == "PE10") mat else "", " & ", entry, " & ", f3(cv$estimate[i]), " & ",
-      s3(cv$se[i]), " & ", ci(cv$lower_95[i], cv$upper_95[i]), " & ", corr, " \\\\"
-    )
-  }
-  footer()
-
-  ## S5: adjusted p values
-  ap <- r$A6_adjusted_p
-  header(
-    "tab:manEmotionMultipleTimescales-s-adjusted", "Wald $p$ Values With Benjamini--Hochberg Adjustment", "llrrrr",
-    "Family & Parameter & Estimate [95\\% CI] & $z$ & $p$ & BH",
-    "Wald tests. The Benjamini--Hochberg (BH) adjustment is applied within each family. Parameter labels: AR/CR coefficients are outcome $\\leftarrow$ predictor; $\\delta_{jI}$ and $\\delta_{jP}$ are the intervention-minus-pre-intervention and post-minus-pre-intervention shifts for process $j$. PE = 1, NE = 2, IMP = 3, SI = 4."
-  )
-  prev <- ""
-  for (i in seq_len(nrow(ap))) {
-    p <- ap$parameter[i]
-    lab <- if (grepl("^beta_", p)) {
-      idx <- as.integer(strsplit(sub("beta_", "", p), "_")[[1]])
-      paste0(nm[idx[1]], " $\\leftarrow$ ", nm[idx[2]])
-    } else {
-      pp <- strsplit(sub("delta_", "", p), "_")[[1]]
-      paste0("$\\delta_{", nm[as.integer(pp[1])], ",", pp[2], "}$")
-    }
-    add(
-      if (ap$family[i] != prev) sub("^Phase shifts", "Study-phase shifts", ap$family[i]) else "", " & ", lab, " & ", f3(ap$estimate[i]), " ",
-      ci(ap$lower_95[i], ap$upper_95[i]), " & ", f2(ap$z[i]), " & ", fp(ap$p_exact[i]), " & ",
-      fp(ap$p_bh[i]), " \\\\"
-    )
-    prev <- ap$family[i]
-  }
-  footer()
-
-  writeLines(
-    text = out,
-    con = file.path(
-      root$find_file(".setup"), "data-analysis", "results", "derived",
-      "supplement-tables.tex"
-    )
-  )
-  invisible(out)
-}
-data_analysis_supplement_tables()
-rm(data_analysis_supplement_tables)
-```
-
-## Shared Implementation
-
-`.setup/data-analysis/data-analysis-000-set-point-family-manuscript-aligned.R`
-
-Defines everything the fitting scripts call: data preparation, the two model specifications in `dynr`, estimation from five starting values, the Hessian and diagnostics, and the result files.
+Prepares the daily data for the analysis and defines the functions that the two model-fitting scripts call: the specification of the two models in `dynr`, estimation from five sets of starting values, the Hessian, and the diagnostics.
 
 
 ``` r
@@ -2760,184 +1576,1150 @@ data_analysis_phase_specific_set_points_var_4 <- function(...) {
 }
 ```
 
-## Result Files
+## Static Set-Point Model
 
-`.setup/data-analysis/data-analysis-results-io.R`
-
-Defines the functions that write and read the small result files, one folder per model.
+Fits the model with set points that are constant over the study.
 
 
 ``` r
-## Modular storage for the set-point model results (EMO-2026-2640 revision).
-## Spec: .setup/ai/specs/2026-11-13-modular-results.md
-##
-## Each model has a folder .setup/data-analysis/results/<tag>/ with small files by kind
-## instead of one large list. The functions here write and read that layout.
+data_analysis_static_set_points <- function() {
+  root <- rprojroot::is_rstudio_project
 
-set_point_results_parts <- list(
-  meta = c(
-    "model", "slow_model", "analysis_version", "state_parameterization",
-    "set_point_equation", "deviation_equation",
-    "equivalent_true_score_equation", "measurement_equation",
-    "initial_condition_equation", "initial_deviation_variance",
-    "measurement_error_variance", "no_set_point_process_noise",
-    "optimization_strategy", "n_starts", "start_seed", "start_jitter",
-    "multistart_jitter_scale", "replication_tolerance",
-    "final_likelihood_tolerance", "expected_number_free_parameters",
-    "observed", "latent", "z_names", "set_point_deviation_names",
-    "beta_ar_start", "beta_cr_start", "process_var_start", "ar_lower_bound",
-    "ar_upper_bound", "center_observed", "all_beta", "diagonal_beta",
-    "cross_beta", "kappa_names", "exo_names", "exo_parameter_names",
-    "dynamics_formula", "fast_cov_names", "random_intercept_cov_names"
-  ),
-  estimates = c(
-    "coefficients", "n_person_days_any_observed",
-    "optimized_neg_log_likelihood", "final_neg_log_likelihood",
-    "number_free_parameters", "AIC", "grand_means", "B_hat", "kappa_hat",
-    "kappa_original_scale", "eigen_B", "spectral_radius_B", "stable_B",
-    "fast_innovation_cov_hat", "random_intercept_cov_hat",
-    "random_intercept_cor_hat", "phase_results"
-  ),
-  inference = c(
-    "parameter_diagnostics", "hessian_positive_definite",
-    "hessian_minimum_eigenvalue", "hessian_condition_number",
-    "hessian_source", "number_invalid_standard_errors",
-    "invalid_standard_error_names", "number_parameters_at_bounds",
-    "parameters_at_bounds"
-  ),
-  multistart = c("start_table", "replicated_optimum_count", "optimum_replicated"),
-  specification = c(
-    "values_inistate", "params.inistate", "values.inicov", "params.inicov",
-    "values_latent", "params.latent", "values_observed", "params.observed",
-    "phase_means_start", "random_intercept_cov_start"
-  ),
-  `participant-means` = c("participant_initial_means", "participant_wide_means"),
-  `analysis-data` = "data",
-  `dynr-model` = "dynr_model",
-  `fit-object` = c("fit", "optimization_fit")
-)
+  raw_data <- root$find_file(
+    ".setup",
+    "data-private",
+    "daily.Rds"
+  )
 
-set_point_results_dynr_parts <- c("analysis-data", "dynr-model", "fit-object")
+  if (!file.exists(raw_data)) {
+    message("Raw data file does not exist: ", raw_data)
+    return(invisible(NULL))
+  }
 
-## Private parts hold participant-level data or objects that contain it; they are
-## gitignored (see .setup/data-analysis/results/.gitignore) and not uploaded.
-set_point_results_private_parts <- c("analysis-data", "participant-means", "dynr-model", "fit-object")
+  source(
+    root$find_file(
+      ".setup",
+      "data-analysis",
+      "data-analysis-000-set-point-family-manuscript-aligned.R"
+    )
+  )
+  data_analysis_static_set_points_var_4()
 
-set_point_result_tag <- function(slow_model) {
-  slow_model
+  # Clean up compilation files generated in the project root.
+  project_root <- root$find_file()
+
+  files_to_delete <- list.files(
+    path = project_root,
+    pattern = "\\.(c|s|so|o)$",
+    full.names = TRUE,
+    recursive = FALSE,
+    ignore.case = TRUE
+  )
+
+  if (length(files_to_delete) > 0L) {
+    file.remove(files_to_delete)
+  }
+
+  invisible(NULL)
 }
+data_analysis_static_set_points()
+rm(data_analysis_static_set_points)
 
-set_point_results_dir <- function(tag, root = rprojroot::is_rstudio_project) {
-  file.path(root$find_file(".setup"), "data-analysis", "results", tag)
+rm(data_analysis_daily)
+
+rm(set_point_get_neg_log_likelihood)
+rm(set_point_make_positive_definite)
+rm(set_point_reconstruct_covariance)
+rm(set_point_extract_vcov)
+rm(set_point_extract_hessian)
+rm(set_point_get_internal_parameters)
+rm(set_point_parameter_diagnostics)
+rm(set_point_run_multistart)
+rm(set_point_linear_combination)
+
+rm(data_analysis_set_points_var_4)
+
+rm(data_analysis_static_set_points_var_4)
+rm(data_analysis_phase_specific_set_points_var_4)
+```
+
+## Study-Phase Set-Point Model
+
+Fits the model the manuscript reports: set points that differ across the pre-intervention, intervention, and post-intervention study phases. In the code, "phase-specific" is the study-phase model.
+
+
+``` r
+data_analysis_phase_specific_set_points <- function() {
+  root <- rprojroot::is_rstudio_project
+
+  raw_data <- root$find_file(
+    ".setup",
+    "data-private",
+    "daily.Rds"
+  )
+
+  if (!file.exists(raw_data)) {
+    message("Raw data file does not exist: ", raw_data)
+    return(invisible(NULL))
+  }
+
+  source(
+    root$find_file(
+      ".setup",
+      "data-analysis",
+      "data-analysis-000-set-point-family-manuscript-aligned.R"
+    )
+  )
+  data_analysis_phase_specific_set_points_var_4()
+
+  # Clean up compilation files generated in the project root.
+  project_root <- root$find_file()
+
+  files_to_delete <- list.files(
+    path = project_root,
+    pattern = "\\.(c|s|so|o)$",
+    full.names = TRUE,
+    recursive = FALSE,
+    ignore.case = TRUE
+  )
+
+  if (length(files_to_delete) > 0L) {
+    file.remove(files_to_delete)
+  }
+
+  invisible(NULL)
 }
+data_analysis_phase_specific_set_points()
+rm(data_analysis_phase_specific_set_points)
 
-## Formulas and functions carry their enclosing environment, which can drag a
-## whole fit into a saved file. Store them as text.
-set_point_strip_environments <- function(x) {
-  if (inherits(x, "formula")) {
-    return(paste(deparse(x), collapse = " "))
+rm(data_analysis_daily)
+
+rm(set_point_get_neg_log_likelihood)
+rm(set_point_make_positive_definite)
+rm(set_point_reconstruct_covariance)
+rm(set_point_extract_vcov)
+rm(set_point_extract_hessian)
+rm(set_point_get_internal_parameters)
+rm(set_point_parameter_diagnostics)
+rm(set_point_run_multistart)
+rm(set_point_linear_combination)
+
+rm(data_analysis_set_points_var_4)
+
+rm(data_analysis_static_set_points_var_4)
+rm(data_analysis_phase_specific_set_points_var_4)
+```
+
+## Schedule Descriptives
+
+Computes the lengths of the study phases from the study-phase coding of the analysis.
+
+
+``` r
+# Revision descriptives for EMO-2026-2640 (light; no model fitting).
+# Study-phase lengths implied by the phase coding used in the analysis scripts.
+# Reads the restricted daily data; skips with a message without it.
+data_analysis_schedule_descriptives <- function() {
+  root <- rprojroot::is_rstudio_project
+  raw_data <- root$find_file(".setup", "data-private", "daily.Rds")
+  if (!file.exists(raw_data)) {
+    message("Skipped: data file does not exist: ", raw_data)
+    return(invisible(NULL))
   }
-  if (is.function(x)) {
-    return(paste(deparse(x), collapse = "\n"))
-  }
-  if (is.list(x) && !is.data.frame(x)) {
-    return(lapply(X = x, FUN = set_point_strip_environments))
-  }
-  x
+  daily <- readRDS(file = raw_data)
+  active <- !is.na(daily$ACTIVE_WORK) & daily$ACTIVE_WORK == 1
+  start <- tapply(X = daily$DAY_IN_STUDY[active], INDEX = daily$PID[active], FUN = min)
+  end <- tapply(X = daily$DAY_IN_STUDY[active], INDEX = daily$PID[active], FUN = max)
+  lengths <- data.frame(pre = start - 1, active = end - start + 1, post = 77 - end)
+  print(sapply(X = lengths, FUN = function(x) {
+    c(
+      median = stats::median(x), q1 = unname(stats::quantile(x, .25)),
+      q3 = unname(stats::quantile(x, .75)), min = min(x), max = max(x)
+    )
+  }))
+  print(table(daily$BIWEEKLY, useNA = "ifany"))
+  print(table(daily$DAY_IN_STUDY[daily$BIWEEKLY == 1]))
+  invisible(NULL)
 }
+data_analysis_schedule_descriptives()
+rm(data_analysis_schedule_descriptives)
+```
 
-set_point_save_results <- function(results,
-                                   tag,
-                                   root = rprojroot::is_rstudio_project,
-                                   parts = setdiff(names(set_point_results_parts), "dynr-model")) {
-  ## The compiled dynr model (dynr-model) is not saved by default: serialized it is
-  ## about 70 MB (it holds references to its creation environment) and it can be
-  ## rebuilt from specification.Rds and analysis-data.Rds. Pass it in `parts` to keep it.
-  out_dir <- set_point_results_dir(tag = tag, root = root)
-  dir.create(path = out_dir, recursive = TRUE, showWarnings = FALSE)
+## Schedule Checks
 
-  if (is.null(results$coefficients) && !is.null(results$fit)) {
-    results$coefficients <- stats::coef(results$fit)
+Counts scheduled and observed person-days and participants by study phase, checks the study-phase indicators against the observed variables, computes the sample and measure descriptives reported in the Method (including multilevel coefficient alpha), and draws the figure of the reporting schedule in the supplement.
+
+
+``` r
+# Schedule checks for the EMO-2026-2640 revision (F2; light; no model fitting).
+# Reads the restricted daily data (.setup/data-private/daily.Rds) and the coded
+# analysis data (.setup/data-private/emotion-data.Rds, written by
+# data-analysis-000) and writes aggregate results only:
+#   .setup/data-analysis/results/derived/F2_person_days.Rds
+#     scheduled and observed person-days and participants by study phase
+#   .setup/data-analysis/results/derived/F2_active_reports.Rds
+#     reports with the active-intervention indicator equal to one, per participant
+#   .setup/data-analysis/results/derived/F2_indicator_check.Rds
+#     missing indicators against observed variables; consistency of the coding
+#   .setup/data-analysis/results/derived/D_descriptives.Rds
+#     sample and measure descriptives reported in the Method (counts, study-phase
+#     lengths, means, multilevel coefficient alpha)
+#   .setup/latex/figures/pdf/emotion-schedule-raster.pdf
+#     participant by study day, study phase and observation status
+# The script stops if a missing indicator falls on a day with an observed
+# analysis variable (the Method states that none does).
+data_analysis_schedule_checks <- function(few_reports = 7L) {
+  root <- rprojroot::is_rstudio_project
+  raw_data <- root$find_file(".setup", "data-private", "daily.Rds")
+  coded_data <- root$find_file(".setup", "data-private", "emotion-data.Rds")
+  if (!file.exists(raw_data) || !file.exists(coded_data)) {
+    message("Data files do not exist: ", raw_data, ", ", coded_data)
+    return(invisible(NULL))
   }
-  if (is.null(results$n_person_days_any_observed) && !is.null(results$data)) {
-    results$n_person_days_any_observed <- sum(
-      rowSums(!is.na(as.matrix(results$data[results$observed]))) > 0L
+  daily <- readRDS(file = raw_data)
+  coded <- readRDS(file = coded_data)
+  key <- match(
+    x = paste(daily$PID, daily$DAY_IN_STUDY),
+    table = paste(coded$PID, coded$DAY_IN_STUDY)
+  )
+  if (anyNA(key) || nrow(daily) != nrow(coded)) {
+    stop("daily.Rds and emotion-data.Rds do not have the same participant-days.")
+  }
+  coded <- coded[key, ]
+  observed <- coded$ANALYSIS_ANY_OBS
+  phase <- coded$PHASE
+  pid <- coded$PID
+  start <- coded$ACTIVE_START_DAY
+  end <- coded$ACTIVE_END_DAY
+  day <- coded$DAY_IN_STUDY
+
+  # Person-days by study phase.
+  person_days <- data.frame(
+    phase = levels(phase),
+    scheduled = as.vector(table(phase)),
+    observed = as.vector(tapply(X = observed, INDEX = phase, FUN = sum)),
+    participants_scheduled = as.vector(
+      tapply(X = pid, INDEX = phase, FUN = function(x) {
+        length(unique(x))
+      })
+    ),
+    participants_observed = as.vector(
+      tapply(X = pid[observed], INDEX = phase[observed], FUN = function(x) {
+        length(unique(x))
+      })
+    ),
+    stringsAsFactors = FALSE
+  )
+  person_days$observed_fraction <- person_days$observed / person_days$scheduled
+
+  # Reports with the active-intervention indicator equal to one.
+  active_one <- !is.na(daily$ACTIVE_WORK) & daily$ACTIVE_WORK == 1
+  n_active_reports <- as.vector(tapply(X = active_one, INDEX = daily$PID, FUN = sum))
+  first <- !duplicated(pid)
+  active_length <- end[first] - start[first] + 1
+  observed_post <- as.vector(
+    tapply(X = observed & phase == "post", INDEX = pid, FUN = sum)
+  )
+  one_day <- which(active_length == 1)
+  one_day_cases <- lapply(
+    X = one_day,
+    FUN = function(i) {
+      rows <- pid == pid[first][i]
+      list(
+        active_length = active_length[i],
+        n_active_reports = n_active_reports[i],
+        last_observed_day = max(day[rows & observed]),
+        active_start_day = start[first][i],
+        observed_days = as.vector(
+          tapply(X = observed[rows], INDEX = phase[rows], FUN = sum)
+        ),
+        scheduled_days = as.vector(table(phase[rows]))
+      )
+    }
+  )
+  active_reports <- list(
+    n_participants = length(n_active_reports),
+    few_reports = few_reports,
+    n_few_reports = sum(n_active_reports < few_reports),
+    n_active_reports = summary(n_active_reports),
+    n_active_reports_table = table(n_active_reports),
+    active_length = summary(active_length),
+    n_no_observed_post = sum(observed_post == 0),
+    n_no_observed_post_few_reports = sum(
+      observed_post == 0 & n_active_reports < few_reports
+    ),
+    one_day_cases = one_day_cases
+  )
+
+  # Missing indicators against observed analysis variables.
+  missing_work <- is.na(daily$ACTIVE_WORK)
+  missing_all <- is.na(daily$ACTIVE_ALL)
+  inside <- day >= start & day <= end
+  indicator_check <- list(
+    n_person_days = nrow(daily),
+    n_missing_active_work = sum(missing_work),
+    n_missing_active_all = sum(missing_all),
+    n_missing_on_observed_day = sum((missing_work | missing_all) & observed),
+    n_observed_person_days = sum(observed),
+    n_work_zero_inside_window = sum(!missing_work & daily$ACTIVE_WORK == 0 & inside),
+    n_all_zero_after_start = sum(!missing_all & daily$ACTIVE_ALL == 0 & day >= start),
+    n_all_one_before_start = sum(!missing_all & daily$ACTIVE_ALL == 1 & day < start)
+  )
+  if (indicator_check$n_missing_on_observed_day > 0L) {
+    stop(
+      indicator_check$n_missing_on_observed_day,
+      " missing intervention indicators fall on days with an observed variable."
     )
   }
 
-  assigned <- unlist(set_point_results_parts, use.names = FALSE)
-  unassigned <- setdiff(names(results), assigned)
-  if (length(unassigned) > 0L) {
-    message(
-      "Unassigned result names stored with 'estimates': ",
-      paste(unassigned, collapse = ", ")
+  # Descriptives for the Method.
+  analysis <- c("PE10", "NE10", "DAILYMED_INF", "DAILYINT")
+  complete <- stats::complete.cases(coded[, analysis])
+  complete_days <- as.vector(tapply(X = complete, INDEX = pid, FUN = sum))
+  lengths <- data.frame(
+    pre = start[first] - 1,
+    active = end[first] - start[first] + 1,
+    post = max(day) - end[first]
+  )
+  length_summary <- sapply(
+    X = lengths,
+    FUN = function(x) {
+      c(
+        median = stats::median(x),
+        q1 = unname(stats::quantile(x = x, probs = 0.25)),
+        q3 = unname(stats::quantile(x = x, probs = 0.75)),
+        min = min(x),
+        max = max(x)
+      )
+    }
+  )
+  measures <- sapply(
+    X = analysis,
+    FUN = function(x) {
+      y <- coded[[x]]
+      c(
+        mean = mean(y, na.rm = TRUE),
+        sd = stats::sd(y, na.rm = TRUE),
+        min = min(y, na.rm = TRUE),
+        max = max(y, na.rm = TRUE)
+      )
+    }
+  )
+  items <- list(
+    PE10 = paste0(
+      "DAILYDES_",
+      c("AMUSE", "AWE", "GRATE", "HOPE", "INSP", "INTER", "GLAD", "LOVE", "PROUD", "SERE")
+    ),
+    NE10 = paste0(
+      "DAILYDES_",
+      c("ANGRY", "ASHM", "SCORN", "DISG", "EMB", "GUILT", "HATE", "SAD", "SCARE", "STRE")
+    )
+  )
+  alpha <- function(covariance) {
+    k <- ncol(covariance)
+    k / (k - 1) * (1 - sum(diag(covariance)) / sum(covariance))
+  }
+  multilevel_alpha <- sapply(
+    X = items,
+    FUN = function(cols) {
+      x <- as.matrix(coded[, cols])
+      person_means <- apply(
+        X = x,
+        MARGIN = 2,
+        FUN = function(y) {
+          tapply(X = y, INDEX = pid, FUN = mean, na.rm = TRUE)
+        }
+      )
+      centered <- x - person_means[match(x = pid, table = rownames(person_means)), ]
+      c(
+        within = alpha(covariance = stats::cov(x = centered, use = "pairwise.complete.obs")),
+        between = alpha(covariance = stats::cov(x = person_means, use = "pairwise.complete.obs"))
+      )
+    }
+  )
+  descriptives <- list(
+    n_participants = length(unique(pid)),
+    n_days = max(day),
+    n_person_days = nrow(coded),
+    n_biweekly = sum(daily$BIWEEKLY == 1, na.rm = TRUE),
+    n_any_observed = sum(observed),
+    n_complete = sum(complete),
+    complete_days = c(
+      mean = mean(complete_days),
+      sd = stats::sd(complete_days),
+      median = stats::median(complete_days)
+    ),
+    phase_lengths = length_summary,
+    measures = measures,
+    multilevel_alpha = multilevel_alpha
+  )
+
+  out_dir <- file.path(root$find_file(".setup"), "data-analysis", "results", "derived")
+  saveRDS(object = descriptives, file = file.path(out_dir, "D_descriptives.Rds"))
+  saveRDS(object = person_days, file = file.path(out_dir, "F2_person_days.Rds"))
+  saveRDS(object = active_reports, file = file.path(out_dir, "F2_active_reports.Rds"))
+  saveRDS(object = indicator_check, file = file.path(out_dir, "F2_indicator_check.Rds"))
+
+  # Raster: participants (rows, ordered by active start and length) by study day.
+  # Colour codes study phase (Okabe-Ito); observed days are dark, unobserved light.
+  ids <- unique(pid)
+  order_ids <- ids[order(start[first], active_length)]
+  grid <- matrix(
+    data = NA_integer_,
+    nrow = length(order_ids),
+    ncol = max(day)
+  )
+  row_of <- match(x = pid, table = order_ids)
+  grid[cbind(row_of, day)] <- (as.integer(phase) - 1L) * 2L + ifelse(observed, 2L, 1L)
+  okabe_ito <- grDevices::palette.colors(n = 8, palette = "Okabe-Ito")
+  phase_cols <- unname(okabe_ito[2:4])
+  light <- vapply(
+    X = phase_cols,
+    FUN = function(col) {
+      grDevices::colorRampPalette(colors = c("white", col))(5)[2]
+    },
+    FUN.VALUE = character(1)
+  )
+  cols <- as.vector(rbind(light, phase_cols))
+  output <- root$find_file(".setup", "latex", "figures", "pdf")
+  grDevices::pdf(
+    file = file.path(output, "emotion-schedule-raster.pdf"),
+    width = 6.5,
+    height = 6.5
+  )
+  graphics::par(mar = c(6.2, 4.2, 0.6, 0.6), mgp = c(2.4, 0.7, 0))
+  graphics::image(
+    x = seq_len(ncol(grid)),
+    y = seq_len(nrow(grid)),
+    z = t(grid),
+    col = cols,
+    breaks = seq(from = 0.5, to = 6.5, by = 1),
+    xlab = "Study day",
+    ylab = "Participant (ordered by start of active intervention)",
+    yaxt = "n",
+    las = 1,
+    useRaster = TRUE
+  )
+  graphics::legend(
+    x = "bottom",
+    inset = c(0, -0.2),
+    xpd = TRUE,
+    ncol = 3,
+    bty = "n",
+    cex = 0.75,
+    fill = cols,
+    legend = paste(
+      rep(x = c("Pre-intervention", "Active intervention", "Post-intervention"), each = 2),
+      rep(x = c("(no report)", "(report)"), times = 3)
+    )
+  )
+  grDevices::dev.off()
+  invisible(list(
+    person_days = person_days,
+    active_reports = active_reports,
+    indicator_check = indicator_check
+  ))
+}
+data_analysis_schedule_checks()
+rm(data_analysis_schedule_checks)
+```
+
+## Derived Quantities
+
+Fits no model. From the static and study-phase fits it computes the likelihood-ratio comparison, the between-person and innovation covariances and correlations with intervals, Monte Carlo impulse responses and half-lives, the variance decomposition by variable, and Wald *p* values with the Benjamini--Hochberg adjustment across the cross-regressive paths. The Monte Carlo draws use the Cholesky factor of the parameter covariance matrix, so a seed gives the same draws on any machine.
+
+
+``` r
+# Derived quantities for the EMO-2026-2640 revision (A1-A6 in
+# .setup/ai/specs/2026-11-13-emo-revision-final-plan.md).
+#
+# This script does NOT fit models. It reads the saved fits written by scripts
+# 001 (static) and 003 (phase-specific) from .setup/data-analysis/results/
+# (data-analysis-results-io.R), then computes:
+#   A1  static versus phase-specific comparison (LRT, AIC, BIC, B side by side)
+#   A2  Sigma_u and Psi with standard errors and CIs; correlations with CIs
+#   A3  Monte Carlo impulse responses, half-lives, standardized CR paths
+#   A4  variance decomposition (between person, study phase, daily) by process
+#   A6  Wald p values with Benjamini-Hochberg adjustment
+#
+# The Monte Carlo draws use the Cholesky factor of the parameter covariance
+# matrix, so the same seed gives the same draws on any machine.
+#
+# make all sources it (rProject::DataAnalysis()). It needs the private fit
+# results (meta, estimates, inference, multistart, analysis-data); without the
+# phase-specific fit it skips with a message.
+
+data_analysis_revision_derived <- function(n_draws = 10000L,
+                                           seed = 20261113L,
+                                           horizon = 14L,
+                                           level = 0.95) {
+  root <- rprojroot::is_rstudio_project
+  source(root$find_file(".setup", "data-analysis", "data-analysis-results-io.R"))
+  z_crit <- stats::qnorm(1 - (1 - level) / 2)
+
+  read_fit <- function(tag) {
+    answer <- set_point_read_results(
+      tag = tag,
+      parts = c("meta", "estimates", "inference", "multistart", "analysis-data"),
+      root = root
+    )
+    if (is.null(answer)) {
+      message("Fit not found, skipped: ", tag)
+    }
+    answer
+  }
+
+  fit_static <- read_fit("static")
+  fit_phase <- read_fit("phase")
+  if (is.null(fit_phase)) {
+    message("Skipped: the phase-specific fit (script 003) is not available.")
+    return(invisible(NULL))
+  }
+
+  observed <- fit_phase$observed
+  k <- length(observed)
+  coef_phase <- fit_phase$coefficients
+  v_phase <- fit_phase$parameter_diagnostics$vcov
+
+  if (is.null(v_phase) || !all(names(coef_phase) %in% rownames(v_phase))) {
+    stop("The phase fit has no usable parameter covariance matrix.")
+  }
+
+  ## -- helpers --------------------------------------------------------------
+  pair_names <- function(prefix) {
+    out <- matrix("", nrow = k, ncol = k)
+    for (r in seq_len(k)) {
+      for (c in seq_len(r)) {
+        out[r, c] <- out[c, r] <- paste0(prefix, "_", r, "_", c)
+      }
+    }
+    out
+  }
+  psi_names <- pair_names("psi")
+  tau_names <- pair_names("tau_kappa")
+  beta_names <- matrix(
+    paste0("beta_", rep(seq_len(k), each = k), "_", rep(seq_len(k), times = k)),
+    nrow = k,
+    byrow = TRUE
+  )
+  delta_i_names <- paste0("delta_", seq_len(k), "_I")
+  delta_p_names <- paste0("delta_", seq_len(k), "_P")
+
+  build_matrix <- function(names_matrix, estimates) {
+    out <- matrix(estimates[names_matrix], nrow = k, ncol = k)
+    dimnames(out) <- list(observed, observed)
+    out
+  }
+
+  stationary_cov <- function(b, psi) {
+    vec_psi <- as.vector(psi)
+    sol <- solve(diag(k * k) - kronecker(b, b), vec_psi)
+    out <- matrix(sol, nrow = k, ncol = k)
+    (out + t(out)) / 2
+  }
+
+  is_pd <- function(x) {
+    all(eigen(x, symmetric = TRUE, only.values = TRUE)$values > 0)
+  }
+
+  ## Delta-method SE and CI of g(theta) using a numerical gradient.
+  delta_method <- function(g, theta, v_sub, step = 1e-6) {
+    est <- g(theta)
+    grad <- vapply(
+      X = seq_along(theta),
+      FUN = function(i) {
+        up <- theta
+        dn <- theta
+        h <- step * max(1, abs(theta[i]))
+        up[i] <- up[i] + h
+        dn[i] <- dn[i] - h
+        (g(up) - g(dn)) / (2 * h)
+      },
+      FUN.VALUE = numeric(1)
+    )
+    se <- sqrt(as.numeric(t(grad) %*% v_sub %*% grad))
+    c(estimate = est, se = se, lower = est - z_crit * se, upper = est + z_crit * se)
+  }
+
+  ## -- A2: Sigma_u and Psi with SEs/CIs, correlations -----------------------
+  cov_table <- function(names_matrix, label) {
+    rows <- list()
+    for (r in seq_len(k)) {
+      for (c in seq_len(r)) {
+        nm <- names_matrix[r, c]
+        est <- coef_phase[[nm]]
+        se <- sqrt(v_phase[nm, nm])
+        rows[[length(rows) + 1L]] <- data.frame(
+          matrix = label,
+          row = observed[r],
+          column = observed[c],
+          parameter = nm,
+          estimate = est,
+          se = se,
+          lower_95 = est - z_crit * se,
+          upper_95 = est + z_crit * se,
+          p_value = 2 * stats::pnorm(-abs(est / se)),
+          stringsAsFactors = FALSE
+        )
+      }
+    }
+    do.call(what = rbind, args = rows)
+  }
+
+  cor_table <- function(names_matrix, label) {
+    sel <- unique(as.vector(names_matrix))
+    theta <- coef_phase[sel]
+    v_sub <- v_phase[sel, sel, drop = FALSE]
+    rows <- list()
+    for (r in 2:k) {
+      for (c in seq_len(r - 1L)) {
+        g <- function(par) {
+          cov_value <- par[[names_matrix[r, c]]]
+          cov_value / sqrt(par[[names_matrix[r, r]]] * par[[names_matrix[c, c]]])
+        }
+        dm <- delta_method(g = g, theta = theta, v_sub = v_sub)
+        ## Fisher z interval keeps the CI inside (-1, 1).
+        fz <- atanh(dm[["estimate"]])
+        fz_se <- dm[["se"]] / (1 - dm[["estimate"]]^2)
+        rows[[length(rows) + 1L]] <- data.frame(
+          matrix = label,
+          row = observed[r],
+          column = observed[c],
+          estimate = dm[["estimate"]],
+          se = dm[["se"]],
+          lower_95 = tanh(fz - z_crit * fz_se),
+          upper_95 = tanh(fz + z_crit * fz_se),
+          stringsAsFactors = FALSE
+        )
+      }
+    }
+    do.call(what = rbind, args = rows)
+  }
+
+  table_covariances <- rbind(
+    cov_table(names_matrix = tau_names, label = "Sigma_u"),
+    cov_table(names_matrix = psi_names, label = "Psi")
+  )
+  table_correlations <- rbind(
+    cor_table(names_matrix = tau_names, label = "Sigma_u"),
+    cor_table(names_matrix = psi_names, label = "Psi")
+  )
+
+  ## -- Monte Carlo draws (A3, A4) -------------------------------------------
+  mc_names <- unique(c(
+    as.vector(beta_names), as.vector(psi_names), as.vector(tau_names),
+    delta_i_names, delta_p_names
+  ))
+  mc_mean <- coef_phase[mc_names]
+  mc_v <- v_phase[mc_names, mc_names, drop = FALSE]
+  mc_v <- (mc_v + t(mc_v)) / 2
+  mc_root <- chol(mc_v)
+  set.seed(seed)
+  z_draws <- matrix(stats::rnorm(n_draws * length(mc_names)), nrow = n_draws)
+  draws <- sweep(z_draws %*% mc_root, 2, mc_mean, "+")
+  colnames(draws) <- mc_names
+
+  ## Phase proportions of analyzed person-days, per process.
+  dat <- fit_phase$data
+  phase_share <- vapply(
+    X = observed,
+    FUN = function(v) {
+      keep <- !is.na(dat[[v]]) & !is.na(dat$PHASE)
+      c(
+        I = mean(dat$PHASE[keep] == "intervention"),
+        P = mean(dat$PHASE[keep] == "post")
+      )
+    },
+    FUN.VALUE = numeric(2)
+  )
+
+  summarize_draws <- function(x) {
+    c(
+      estimate = NA_real_,
+      lower_95 = unname(stats::quantile(x, probs = (1 - level) / 2, na.rm = TRUE)),
+      upper_95 = unname(stats::quantile(x, probs = 1 - (1 - level) / 2, na.rm = TRUE))
     )
   }
 
-  for (part in parts) {
-    names_part <- set_point_results_parts[[part]]
-    if (identical(part, "estimates")) {
-      names_part <- c(names_part, unassigned)
-    }
-    names_part <- intersect(names_part, names(results))
-    content <- results[names_part]
-    if (part == "fit-object" &&
-      all(c("fit", "optimization_fit") %in% names(content)) &&
-      identical(content$fit, content$optimization_fit)) {
-      content$optimization_fit <- "identical to fit"
-    }
-    if (!part %in% set_point_results_dynr_parts) {
-      content <- set_point_strip_environments(content)
-    }
-    if (identical(part, "meta")) {
-      content$saved_at <- format(Sys.time(), "%Y-%m-%d %H:%M:%S")
-    }
-    target <- file.path(out_dir, paste0(part, ".Rds"))
-    saveRDS(object = content, file = target, compress = "xz")
-  }
-  invisible(out_dir)
-}
-
-set_point_read_results <- function(tag,
-                                   parts = c("meta", "estimates", "inference", "multistart"),
-                                   root = rprojroot::is_rstudio_project) {
-  out_dir <- set_point_results_dir(tag = tag, root = root)
-  answer <- list()
-  for (part in parts) {
-    target <- file.path(out_dir, paste0(part, ".Rds"))
-    if (!file.exists(target)) {
+  point <- function(par) {
+    b <- build_matrix(beta_names, par)
+    psi <- build_matrix(psi_names, par)
+    ok <- max(Mod(eigen(b, only.values = TRUE)$values)) < 1 && is_pd(psi)
+    if (!ok) {
       return(NULL)
     }
-    content <- readRDS(file = target)
-    if (identical(part, "fit-object") &&
-      identical(content$optimization_fit, "identical to fit")) {
-      content$optimization_fit <- content$fit
+    sigma_z <- stationary_cov(b = b, psi = psi)
+    sd_z <- sqrt(diag(sigma_z))
+    irf <- array(
+      NA_real_,
+      dim = c(horizon + 1L, k, k),
+      dimnames = list(h = 0:horizon, response = observed, shock = observed)
+    )
+    irf_unit <- irf
+    power <- diag(k)
+    for (h in 0:horizon) {
+      for (j in seq_len(k)) {
+        irf[h + 1L, , j] <- (power %*% (sqrt(psi[j, j]) * diag(k)[, j]))
+        irf_unit[h + 1L, , j] <- power %*% diag(k)[, j]
+      }
+      power <- b %*% power
     }
-    answer <- c(answer, content)
-  }
-  answer
-}
-
-## Derived quantities (data-analysis-006): one small file per analysis under
-## .setup/data-analysis/results/derived/, instead of one list.
-set_point_save_derived <- function(results, root = rprojroot::is_rstudio_project) {
-  out_dir <- file.path(root$find_file(".setup"), "data-analysis", "results", "derived")
-  dir.create(path = out_dir, recursive = TRUE, showWarnings = FALSE)
-  for (name in names(results)) {
-    saveRDS(
-      object = set_point_strip_environments(results[[name]]),
-      file = file.path(out_dir, paste0(name, ".Rds")),
-      compress = "xz"
+    cumulative_7 <- apply(irf_unit[2:8, , , drop = FALSE], c(2, 3), sum)
+    spectral_radius <- max(Mod(eigen(b, only.values = TRUE)$values))
+    std_cr <- b * outer(1 / sd_z, sd_z)
+    half_life <- log(0.5) / log(abs(diag(b)))
+    half_life[diag(b) <= 0] <- NA_real_
+    vd <- vapply(
+      X = seq_len(k),
+      FUN = function(j) {
+        d_i <- par[[delta_i_names[j]]]
+        d_p <- par[[delta_p_names[j]]]
+        p_i <- phase_share["I", j]
+        p_p <- phase_share["P", j]
+        between <- par[[tau_names[j, j]]]
+        phase <- p_i * d_i^2 + p_p * d_p^2 - (p_i * d_i + p_p * d_p)^2
+        daily <- sigma_z[j, j]
+        c(between = between, study_phase = phase, daily = daily)
+      },
+      FUN.VALUE = numeric(3)
+    )
+    colnames(vd) <- observed
+    list(
+      irf = irf, irf_unit = irf_unit, cumulative_7 = cumulative_7,
+      spectral_radius = spectral_radius, std_cr = std_cr,
+      half_life = half_life, vd = vd, sd_z = sd_z, sigma_z = sigma_z
     )
   }
-  invisible(out_dir)
+
+  est_point <- point(par = coef_phase)
+  if (is.null(est_point)) {
+    stop("The point estimate is unstable or Psi is not positive definite.")
+  }
+
+  draw_results <- lapply(
+    X = seq_len(n_draws),
+    FUN = function(i) {
+      point(par = draws[i, ])
+    }
+  )
+  n_ok <- sum(!vapply(X = draw_results, FUN = is.null, FUN.VALUE = logical(1)))
+  draw_results <- draw_results[!vapply(X = draw_results, FUN = is.null, FUN.VALUE = logical(1))]
+
+  stack <- function(extract) {
+    simplify2array(lapply(X = draw_results, FUN = extract))
+  }
+  band <- function(arr, est) {
+    lo <- apply(arr, seq_along(dim(arr))[-length(dim(arr))], stats::quantile,
+      probs = (1 - level) / 2, na.rm = TRUE
+    )
+    hi <- apply(arr, seq_along(dim(arr))[-length(dim(arr))], stats::quantile,
+      probs = 1 - (1 - level) / 2, na.rm = TRUE
+    )
+    list(estimate = est, lower_95 = lo, upper_95 = hi)
+  }
+
+  irf_band <- band(arr = stack(function(x) x$irf), est = est_point$irf)
+  irf_unit_band <- band(arr = stack(function(x) x$irf_unit), est = est_point$irf_unit)
+  cumulative_7_band <- band(arr = stack(function(x) x$cumulative_7), est = est_point$cumulative_7)
+  rho_draws <- vapply(X = draw_results, FUN = function(x) x$spectral_radius, FUN.VALUE = numeric(1))
+  spectral_radius_band <- c(
+    estimate = est_point$spectral_radius,
+    lower_95 = unname(stats::quantile(rho_draws, probs = (1 - level) / 2)),
+    upper_95 = unname(stats::quantile(rho_draws, probs = 1 - (1 - level) / 2))
+  )
+  std_cr_band <- band(arr = stack(function(x) x$std_cr), est = est_point$std_cr)
+  half_life_band <- band(arr = stack(function(x) x$half_life), est = est_point$half_life)
+
+  ## A4 shares: share = component / (between + study phase + daily).
+  share <- function(vd) {
+    sweep(vd, 2, colSums(vd), "/")
+  }
+  share_draws <- stack(function(x) share(x$vd))
+  share_band <- band(arr = share_draws, est = share(est_point$vd))
+  variance_band <- band(arr = stack(function(x) x$vd), est = est_point$vd)
+
+  ## -- A6: exact p values and BH ----------------------------------------------
+  cross_beta <- setdiff(as.vector(t(beta_names)), diag(beta_names))
+  adjust_family <- function(par_names, label) {
+    est <- coef_phase[par_names]
+    se <- sqrt(diag(v_phase[par_names, par_names, drop = FALSE]))
+    p <- 2 * stats::pnorm(-abs(est / se))
+    data.frame(
+      family = label,
+      parameter = par_names,
+      estimate = unname(est),
+      se = unname(se),
+      lower_95 = unname(est - z_crit * se),
+      upper_95 = unname(est + z_crit * se),
+      z = unname(est / se),
+      p_exact = unname(p),
+      p_bh = stats::p.adjust(p = p, method = "BH"),
+      stringsAsFactors = FALSE
+    )
+  }
+  table_adjusted <- rbind(
+    adjust_family(par_names = cross_beta, label = "CR paths (12)"),
+    adjust_family(par_names = c(delta_i_names, delta_p_names), label = "Phase shifts (8)"),
+    adjust_family(par_names = diag(beta_names), label = "AR paths (4)")
+  )
+
+  ## -- A1: static versus phase-specific -------------------------------------
+  table_a1 <- NULL
+  table_b_side <- NULL
+  if (!is.null(fit_static)) {
+    n_obs <- sum(rowSums(!is.na(as.matrix(fit_phase$data[observed]))) > 0L)
+    same_rows <- identical(nrow(fit_static$data), nrow(fit_phase$data))
+    nll_s <- fit_static$final_neg_log_likelihood
+    nll_p <- fit_phase$final_neg_log_likelihood
+    k_s <- fit_static$number_free_parameters
+    k_p <- fit_phase$number_free_parameters
+    lrt <- 2 * (nll_s - nll_p)
+    table_a1 <- data.frame(
+      model = c("static", "phase_specific"),
+      neg_log_likelihood = c(nll_s, nll_p),
+      n_parameters = c(k_s, k_p),
+      AIC = c(2 * nll_s + 2 * k_s, 2 * nll_p + 2 * k_p),
+      BIC = c(2 * nll_s + k_s * log(n_obs), 2 * nll_p + k_p * log(n_obs)),
+      same_data_rows = same_rows,
+      lrt_chisq = c(NA_real_, lrt),
+      lrt_df = c(NA_real_, k_p - k_s),
+      lrt_p = c(NA_real_, stats::pchisq(q = lrt, df = k_p - k_s, lower.tail = FALSE)),
+      stringsAsFactors = FALSE
+    )
+    coef_s <- fit_static$coefficients
+    v_s <- fit_static$parameter_diagnostics$vcov
+    b_names <- as.vector(t(beta_names))
+    table_b_side <- data.frame(
+      parameter = b_names,
+      static = unname(coef_s[b_names]),
+      static_se = unname(sqrt(diag(v_s[b_names, b_names]))),
+      phase_specific = unname(coef_phase[b_names]),
+      phase_se = unname(sqrt(diag(v_phase[b_names, b_names]))),
+      stringsAsFactors = FALSE
+    )
+    table_b_side$difference <- table_b_side$static - table_b_side$phase_specific
+    table_a1_spectral <- c(
+      static = fit_static$spectral_radius_B,
+      phase_specific = fit_phase$spectral_radius_B
+    )
+  } else {
+    table_a1_spectral <- NULL
+  }
+
+  results <- list(
+    created = Sys.time(),
+    settings = list(
+      n_draws = n_draws, n_draws_used = n_ok, seed = seed,
+      horizon = horizon, level = level
+    ),
+    observed = observed,
+    A1_model_comparison = table_a1,
+    A1_spectral_radius = table_a1_spectral,
+    A1_B_side_by_side = table_b_side,
+    A2_covariances = table_covariances,
+    A2_correlations = table_correlations,
+    A3_impulse_response = irf_band,
+    A3_impulse_response_unit = irf_unit_band,
+    A3_cumulative_7day_unit = cumulative_7_band,
+    A3_spectral_radius = spectral_radius_band,
+    A3_standardized_cr = std_cr_band,
+    A3_half_life = half_life_band,
+    A4_variance_components = variance_band,
+    A4_variance_shares = share_band,
+    A6_adjusted_p = table_adjusted
+  )
+
+  output <- set_point_save_derived(results = results, root = root)
+  message("Saved: ", output, " (", n_ok, " of ", n_draws, " Monte Carlo draws usable)")
+
+  print(table_a1)
+  print(table_adjusted, digits = 3)
+  print(share_band$estimate, digits = 3)
+
+  invisible(results)
 }
 
-set_point_read_derived <- function(root = rprojroot::is_rstudio_project) {
-  out_dir <- file.path(root$find_file(".setup"), "data-analysis", "results", "derived")
-  files <- list.files(path = out_dir, pattern = "\\.Rds$", full.names = TRUE)
-  answer <- lapply(X = files, FUN = readRDS)
-  names(answer) <- sub("\\.Rds$", "", basename(files))
-  answer
+data_analysis_revision_derived()
+rm(data_analysis_revision_derived)
+```
+
+## Impulse-Response Figure
+
+Draws the response over the following days to a deviation of one scale point in the predictor, with 95% Monte Carlo bands, from the derived quantities.
+
+
+``` r
+# Impulse-response figure for the EMO-2026-2640 revision (Reviewer 2, point 9).
+# Reads the Monte Carlo bands written by data-analysis-006 and draws the
+# next-day-onward response of the focal pairs to a one-unit deviation (one
+# response category or scale point) in the predictor, with 95% Monte Carlo bands.
+data_analysis_impulse_response_figure <- function(horizon = 10L) {
+  root <- rprojroot::is_rstudio_project
+  source(root$find_file(".setup", "data-analysis", "data-analysis-results-io.R"))
+  results <- set_point_read_derived(root = root)
+  unit <- results$A3_impulse_response_unit
+  if (is.null(unit)) {
+    message("Skipped: no derived results (script 006).")
+    return(invisible(NULL))
+  }
+  panels <- list(
+    list(
+      response = "PE10", shock = "DAILYMED_INF",
+      title = "(a) Practice to positive emotions", ylab = "Positive emotions"
+    ),
+    list(
+      response = "NE10", shock = "DAILYMED_INF",
+      title = "(b) Practice to negative emotions", ylab = "Negative emotions"
+    ),
+    list(
+      response = "DAILYMED_INF", shock = "PE10",
+      title = "(c) Positive emotions to practice", ylab = "Informal practice"
+    ),
+    list(
+      response = "PE10", shock = "NE10",
+      title = "(d) Negative emotions to positive emotions", ylab = "Positive emotions"
+    ),
+    list(
+      response = "DAILYINT", shock = "NE10",
+      title = "(e) Negative emotions to social integration", ylab = "Social integration"
+    )
+  )
+  output <- root$find_file(".setup", "latex", "figures", "pdf")
+  grDevices::pdf(
+    file = file.path(output, "emotion-impulse-response.pdf"),
+    width = 7.5,
+    height = 4.6
+  )
+  graphics::par(mfrow = c(2, 3), mar = c(3.6, 5.0, 2.6, 0.8), mgp = c(2.3, 0.7, 0))
+  days <- seq_len(horizon)
+  for (panel in panels) {
+    est <- unit$estimate[days + 1L, panel$response, panel$shock]
+    lo <- unit$lower_95[days + 1L, panel$response, panel$shock]
+    hi <- unit$upper_95[days + 1L, panel$response, panel$shock]
+    graphics::plot(
+      x = days, y = est, type = "n", ylim = range(c(lo, hi, 0)),
+      xlab = "Days after the deviation", ylab = "Response (outcome units)",
+      main = panel$title, cex.main = 0.75, las = 1
+    )
+    graphics::polygon(
+      x = c(days, rev(days)), y = c(lo, rev(hi)),
+      col = grDevices::grey(0.85), border = NA
+    )
+    graphics::abline(h = 0, lty = 2, col = "grey40")
+    graphics::lines(x = days, y = est, lwd = 2)
+  }
+  graphics::plot.new()
+  graphics::text(
+    x = 0.5, y = 0.5, cex = 0.8,
+    labels = paste(
+      "Lines: estimated response to a one-unit\ndeviation at day 0 in the predictor.",
+      "Gray bands: 95% Monte Carlo\nintervals (10,000 draws).",
+      sep = "\n"
+    )
+  )
+  grDevices::dev.off()
+  invisible(NULL)
 }
+data_analysis_impulse_response_figure()
+rm(data_analysis_impulse_response_figure)
+```
+
+## Supplemental Tables
+
+Writes the tables of the supplement from the derived quantities.
+
+
+``` r
+# LaTeX table fragments for the supplement of the EMO-2026-2640 revision.
+# Reads the derived quantities (script 006; skips without them) and writes
+# .setup/data-analysis/results/derived/supplement-tables.tex,
+# a fragment outside .setup/latex/ (make latex compiles every .tex there).
+data_analysis_supplement_tables <- function() {
+  root <- rprojroot::is_rstudio_project
+  source(root$find_file(".setup", "data-analysis", "data-analysis-results-io.R"))
+  r <- set_point_read_derived(root = root)
+  if (is.null(r$A6_adjusted_p)) {
+    message("Skipped: no derived results (script 006).")
+    return(invisible(NULL))
+  }
+  labels <- c(PE10 = "PE", NE10 = "NE", DAILYMED_INF = "IMP", DAILYINT = "SI")
+  f3 <- function(x) {
+    out <- sprintf("%.3f", x)
+    out <- sub("^(-?)0\\.", "\\1.", out)
+    sub("^-", "$-$", out)
+  }
+  s3 <- function(x) {
+    sub("^0\\.", ".", sprintf("%.3f", x))
+  }
+  f2 <- function(x) {
+    sub("^-", "$-$", sprintf("%.2f", x))
+  }
+  f1 <- function(x) {
+    sprintf("%.1f", x)
+  }
+  fp <- function(p) {
+    vapply(
+      X = p,
+      FUN = function(x) {
+        if (x < 1e-300) {
+          "$< 10^{-300}$"
+        } else if (x >= .001) {
+          sub("^0", "", sprintf("%.3f", x))
+        } else {
+          e <- floor(log10(x))
+          sprintf("$%.1f \\times 10^{%d}$", x / 10^e, as.integer(e))
+        }
+      },
+      FUN.VALUE = character(1)
+    )
+  }
+  ci <- function(lo, hi, fmt = f3) {
+    paste0("[", fmt(lo), ", ", fmt(hi), "]")
+  }
+  out <- character(0)
+  add <- function(...) {
+    out <<- c(out, paste0(...))
+  }
+  header <- function(label, caption, spec, columns, note) {
+    add("\\begin{table}[htbp]")
+    add("\\centering")
+    add("\\caption{", caption, "}")
+    add("\\label{", label, "}")
+    add("\\begin{threeparttable}")
+    add("\\begin{tabular}{", spec, "}")
+    add("\\toprule")
+    add(columns, " \\\\")
+    add("\\midrule")
+    note_text <<- note
+  }
+  footer <- function() {
+    add("\\bottomrule")
+    add("\\end{tabular}")
+    add("\\begin{tablenotes}[para,flushleft]")
+    add("\\item \\textit{Note.} ", note_text)
+    add("\\end{tablenotes}")
+    add("\\end{threeparttable}")
+    add("\\end{table}")
+    add("")
+  }
+
+  ## S1: static versus study-phase
+  a1 <- r$A1_model_comparison
+  # person-days behind the BIC of script 006: BIC = 2 * nll + k * log(n)
+  n_obs <- round(exp((a1$BIC[2] - 2 * a1$neg_log_likelihood[2]) / a1$n_parameters[2]))
+  lrt_p <- if (a1$lrt_p[2] < .001) "$<.001$" else paste0("$", s3(a1$lrt_p[2]), "$")
+  header(
+    "tab:manEmotionMultipleTimescales-s-comparison", "Static Versus Study-Phase Set-Point Model", "lrrrrr",
+    paste0("Model & Parameters & $-\\log L$ & AIC & BIC & $\\chi^2(", a1$lrt_df[2], ")$, $p$"),
+    paste0(
+      "BIC uses the ", format(n_obs, big.mark = ","),
+      " person-days with at least one observed variable. The static model constrains all study-phase shifts to zero. Spectral radius of $\\boldsymbol{B}$: ",
+      f3(r$A1_spectral_radius["static"]), " (static), ", f3(r$A1_spectral_radius["phase_specific"]), " (study phase)."
+    )
+  )
+  add(
+    "Static & ", a1$n_parameters[1], " & ", format(round(a1$neg_log_likelihood[1], 1), big.mark = ","), " & ",
+    format(round(a1$AIC[1]), big.mark = ","), " & ", format(round(a1$BIC[1]), big.mark = ","), " & \\\\"
+  )
+  add(
+    "Study phase & ", a1$n_parameters[2], " & ", format(round(a1$neg_log_likelihood[2], 1), big.mark = ","), " & ",
+    format(round(a1$AIC[2]), big.mark = ","), " & ", format(round(a1$BIC[2]), big.mark = ","),
+    " & ", format(round(a1$lrt_chisq[2], 1), big.mark = ","), ", ", lrt_p, " \\\\"
+  )
+  footer()
+
+  ## S2: B side by side
+  b <- r$A1_B_side_by_side
+  header(
+    "tab:manEmotionMultipleTimescales-s-b-side", "Autoregressive and Cross-Regressive Coefficients Under the Static and Study-Phase Models",
+    "lrrr", "Coefficient (outcome $\\leftarrow$ predictor) & Static (\\textit{SE}) & Study phase (\\textit{SE}) & Difference",
+    "PE = positive emotions; NE = negative emotions; IMP = informal meditation practice; SI = social integration. Difference = static minus study phase."
+  )
+  nm <- c("PE", "NE", "IMP", "SI")
+  for (i in seq_len(nrow(b))) {
+    idx <- as.integer(strsplit(sub("beta_", "", b$parameter[i]), "_")[[1]])
+    lab <- paste0(nm[idx[1]], " $\\leftarrow$ ", nm[idx[2]], if (idx[1] == idx[2]) " (AR)" else "")
+    add(
+      lab, " & ", f3(b$static[i]), " (", s3(b$static_se[i]), ") & ",
+      f3(b$phase_specific[i]), " (", s3(b$phase_se[i]), ") & ", f3(b$difference[i]), " \\\\"
+    )
+  }
+  footer()
+
+  ## S3: variance components and shares
+  vc <- r$A4_variance_components$estimate
+  sh <- r$A4_variance_shares
+  header(
+    "tab:manEmotionMultipleTimescales-s-variance", "Variance by Timescale", "llrrr",
+    "Process & Component & Variance & Share (\\%) & 95\\% CI",
+    "Between person = variance of the random set points; study phase = variance of the study-phase set point over observed person-days; daily = stationary variance of the daily deviations. The fixed measurement-error variance (.0001) is excluded. Intervals are Monte Carlo percentile intervals (10,000 draws)."
+  )
+  comp <- c(between = "Between person", study_phase = "Study phase", daily = "Daily")
+  for (v in names(labels)) {
+    for (cn in names(comp)) {
+      add(
+        if (cn == "between") labels[[v]] else "", " & ", comp[[cn]], " & ", f3(vc[cn, v]), " & ",
+        f1(100 * sh$estimate[cn, v]), " & ", ci(100 * sh$lower_95[cn, v], 100 * sh$upper_95[cn, v], f1), " \\\\"
+      )
+    }
+  }
+  footer()
+
+  ## S4: Sigma_u and Psi
+  cv <- r$A2_covariances
+  cr <- r$A2_correlations
+  header(
+    "tab:manEmotionMultipleTimescales-s-covariances", "Between-Person and Innovation Covariance Matrices", "llrrrr",
+    "Matrix & Entry & Estimate & \\textit{SE} & 95\\% CI & Correlation [95\\% CI]",
+    "$\\boldsymbol{\\Sigma}_{u}$ = covariance of the random pre-intervention set points; $\\boldsymbol{\\Psi}_{\\eta}$ = covariance of the daily innovations. Intervals for covariances are Wald intervals; intervals for correlations use the delta method with a Fisher $z$ transformation. PE = positive emotions; NE = negative emotions; IMP = informal meditation practice; SI = social integration."
+  )
+  for (i in seq_len(nrow(cv))) {
+    mat <- if (cv$matrix[i] == "Sigma_u") "$\\boldsymbol{\\Sigma}_{u}$" else "$\\boldsymbol{\\Psi}_{\\eta}$"
+    entry <- if (cv$row[i] == cv$column[i]) paste0("Var(", labels[[cv$row[i]]], ")") else paste0("Cov(", labels[[cv$row[i]]], ", ", labels[[cv$column[i]]], ")")
+    k <- which(cr$matrix == cv$matrix[i] & cr$row == cv$row[i] & cr$column == cv$column[i])
+    corr <- if (length(k) == 1L) paste0(f3(cr$estimate[k]), " ", ci(cr$lower_95[k], cr$upper_95[k])) else ""
+    add(
+      if (cv$row[i] == cv$column[i] && cv$row[i] == "PE10") mat else "", " & ", entry, " & ", f3(cv$estimate[i]), " & ",
+      s3(cv$se[i]), " & ", ci(cv$lower_95[i], cv$upper_95[i]), " & ", corr, " \\\\"
+    )
+  }
+  footer()
+
+  ## S5: adjusted p values
+  ap <- r$A6_adjusted_p
+  header(
+    "tab:manEmotionMultipleTimescales-s-adjusted", "Wald $p$ Values With Benjamini--Hochberg Adjustment", "llrrrr",
+    "Family & Parameter & Estimate [95\\% CI] & $z$ & $p$ & BH",
+    "Wald tests. The Benjamini--Hochberg (BH) adjustment is applied within each family. Parameter labels: AR/CR coefficients are outcome $\\leftarrow$ predictor; $\\delta_{jI}$ and $\\delta_{jP}$ are the intervention-minus-pre-intervention and post-minus-pre-intervention shifts for process $j$. PE = 1, NE = 2, IMP = 3, SI = 4."
+  )
+  prev <- ""
+  for (i in seq_len(nrow(ap))) {
+    p <- ap$parameter[i]
+    lab <- if (grepl("^beta_", p)) {
+      idx <- as.integer(strsplit(sub("beta_", "", p), "_")[[1]])
+      paste0(nm[idx[1]], " $\\leftarrow$ ", nm[idx[2]])
+    } else {
+      pp <- strsplit(sub("delta_", "", p), "_")[[1]]
+      paste0("$\\delta_{", nm[as.integer(pp[1])], ",", pp[2], "}$")
+    }
+    add(
+      if (ap$family[i] != prev) sub("^Phase shifts", "Study-phase shifts", ap$family[i]) else "", " & ", lab, " & ", f3(ap$estimate[i]), " ",
+      ci(ap$lower_95[i], ap$upper_95[i]), " & ", f2(ap$z[i]), " & ", fp(ap$p_exact[i]), " & ",
+      fp(ap$p_bh[i]), " \\\\"
+    )
+    prev <- ap$family[i]
+  }
+  footer()
+
+  writeLines(
+    text = out,
+    con = file.path(
+      root$find_file(".setup"), "data-analysis", "results", "derived",
+      "supplement-tables.tex"
+    )
+  )
+  invisible(out)
+}
+data_analysis_supplement_tables()
+rm(data_analysis_supplement_tables)
 ```
