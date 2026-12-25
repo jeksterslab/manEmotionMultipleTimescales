@@ -1,1253 +1,44 @@
 # Scripts for the Data Analysis
 
-This vignette shows the scripts of the analyses reported in the
-manuscript, in the order in which they run: the model with one set point
-over the study (static) and the model with three set points, one for
-each study phase; and the scripts that produce the descriptive
-statistics, the derived quantities, the figures, and the supplemental
-tables. The scripts are in `.setup/data-analysis/`. Each script on this
-page is read from its file when the page is built, so the page shows the
-code as it was run. The scripts are shown, not run, and the page reports
-no results.
+This vignette shows the code of the analyses reported in the manuscript,
+in the order in which it runs. The code is shown, not run, and the page
+reports no results. The daily data of the parent study are not
+distributed publicly.
 
 ## Model
 
 The model separates slower changes in participants’ typical levels from
-faster day-to-day deviations around those levels. For person $`i`$ on
-day $`t`$,
+faster day-to-day deviations around those levels. For person i on day t,
 
-``` math
-\begin{equation}
-  \mathbf{y}_{i,t} = \boldsymbol{\mu}_{i,t} + \mathbf{z}_{i,t} + \mathbf{e}_{i,t},
-\end{equation}
-```
+\begin{equation} \boldsymbol{y}\_{i,t} = \boldsymbol{\mu}\_{i,t} +
+\boldsymbol{z}\_{i,t} + \boldsymbol{e}\_{i,t}, \end{equation}
 
 where the study-phase set point is
 
-``` math
-\begin{equation}
-  \boldsymbol{\mu}_{i,t} = \boldsymbol{\kappa} + \mathbf{u}_{i} + \boldsymbol{\delta}_{I} I_{i,t} + \boldsymbol{\delta}_{P} P_{i,t},
-\end{equation}
-```
+\begin{equation} \boldsymbol{\mu}\_{i,t} = \boldsymbol{\kappa} +
+\boldsymbol{u}\_{i} + \boldsymbol{\delta}\_{I} I\_{i,t} +
+\boldsymbol{\delta}\_{P} P\_{i,t}, \end{equation}
 
 and the daily deviations follow
 
-``` math
-\begin{equation}
-  \mathbf{z}_{i,t} = \mathbf{B}\mathbf{z}_{i,t-1} + \boldsymbol{\varepsilon}_{i,t}.
+\begin{equation} \boldsymbol{z}\_{i,t} =
+\boldsymbol{B}\boldsymbol{z}\_{i,t-1} + \boldsymbol{\varepsilon}\_{i,t}.
 \end{equation}
-```
 
-Here $`\boldsymbol{\kappa}`$ holds the population-average
-pre-intervention set points, $`\mathbf{u}_{i}`$ the stable
-between-person differences, $`\boldsymbol{\delta}_{I}`$ and
-$`\boldsymbol{\delta}_{P}`$ the shifts in set points during and after
-the training, and $`\mathbf{B}`$ the one-day autoregressive and
-cross-regressive coefficients. The static model sets both shifts to
-zero. The four variables are positive emotions, negative emotions,
-informal meditation practice, and social integration.
+Here \boldsymbol{\kappa} holds the population-average pre-intervention
+set points, \boldsymbol{u}\_{i} the stable between-person differences,
+\boldsymbol{\delta}\_{I} and \boldsymbol{\delta}\_{P} the shifts in set
+points during and after the training, and \boldsymbol{B} the one-day
+autoregressive and cross-regressive coefficients. The static model sets
+both shifts to zero. The four variables are positive emotions, negative
+emotions, informal meditation practice, and social integration.
 
-## Data and Results
+## Data Preparation and Model Functions
 
-The daily data of the parent study are not distributed publicly. The
-scripts read them from `.setup/data-private/daily.Rds`, and each script
-stops with a message, not an error, when that file or the output of an
-earlier script is missing. Results are written as small files, one
-folder per model, under `.setup/data-analysis/results/` (`static/`,
-`phase/`, and `derived/`). Run the scripts from the project root, inside
-the project’s container (see the Containers article).
-
-The scripts run in the order of their numbers. Scripts `001` and `003`
-fit the models and take the longest. The other scripts fit nothing: they
-read the data or the saved results.
-
-| Script | Reads | Writes |
-|:---|:---|:---|
-| `000` set-point family | the daily data | the analysis data; defines the functions the other scripts call |
-| `results-io` |  | defines the functions that write and read the result files |
-| `001` static model | the daily data | `results/static/` |
-| `003` study-phase model | the daily data | `results/phase/` |
-| `005` schedule descriptives | the daily data | the lengths of the study phases |
-| `010` schedule checks | the daily data and the analysis data | person-days by study phase, checks of the study-phase coding, sample and measure descriptives, and the figure of the reporting schedule (`results/derived/`) |
-| `006` derived quantities | `results/static/`, `results/phase/` | the comparison of the static and study-phase models, covariances and correlations with intervals, impulse responses and half-lives, the variance decomposition, and the adjusted *p* values (`results/derived/`) |
-| `007` impulse-response figure | `results/derived/` | the impulse-response figure |
-| `008` supplemental tables | `results/derived/` | the tables of the supplement |
-
-In the file names and in the code, “phase-specific” is the study-phase
-model.
-
-## Study-Phase Set-Point Model
-
-`.setup/data-analysis/data-analysis-003-phase-specific-set-points-var-4-manuscript-aligned.R`
-
-Fits the model the manuscript reports: set points that differ across the
-pre-intervention, intervention, and post-intervention study phases. The
-script calls the shared implementation.
-
-\
-`data_analysis_phase_specific_set_points`` ``<-`` ``function``(``)`` ``{`\
-`  ``root`` ``<-`` ``rprojroot``::`[`is_rstudio_project`](https://rprojroot.r-lib.org/reference/criteria.html)\
-\
-`  ``raw_data`` ``<-`` ``root``$``find_file``(`\
-`    ``".setup"``,`\
-`    ``"data-private"``,`\
-`    ``"daily.Rds"`\
-`  ``)`\
-\
-`  ``if`` ``(``!`[`file.exists`](https://rdrr.io/r/base/files.html)`(``raw_data``)``)`` ``{`\
-`    `[`message`](https://rdrr.io/r/base/message.html)`(``"Raw data file does not exist: "``, ``raw_data``)`\
-`    `[`return`](https://rdrr.io/r/base/function.html)`(`[`invisible`](https://rdrr.io/r/base/invisible.html)`(``NULL``)``)`\
-`  ``}`\
-\
-`  `[`source`](https://rdrr.io/r/base/source.html)`(`\
-`    ``root``$``find_file``(`\
-`      ``".setup"``,`\
-`      ``"data-analysis"``,`\
-`      ``"data-analysis-000-set-point-family-manuscript-aligned.R"`\
-`    ``)`\
-`  ``)`\
-`  ``data_analysis_phase_specific_set_points_var_4``(``)`\
-\
-`  ``# Clean up compilation files generated in the project root.`\
-`  ``project_root`` ``<-`` ``root``$``find_file``(``)`\
-\
-`  ``files_to_delete`` ``<-`` `[`list.files`](https://rdrr.io/r/base/list.files.html)`(`\
-`    path ``=`` ``project_root``,`\
-`    pattern ``=`` ``"\\.(c|s|so|o)$"``,`\
-`    full.names ``=`` ``TRUE``,`\
-`    recursive ``=`` ``FALSE``,`\
-`    ignore.case ``=`` ``TRUE`\
-`  ``)`\
-\
-`  ``if`` ``(`[`length`](https://rdrr.io/r/base/length.html)`(``files_to_delete``)`` ``>`` ``0L``)`` ``{`\
-`    `[`file.remove`](https://rdrr.io/r/base/files.html)`(``files_to_delete``)`\
-`  ``}`\
-\
-`  `[`invisible`](https://rdrr.io/r/base/invisible.html)`(``NULL``)`\
-`}`\
-`data_analysis_phase_specific_set_points``(``)`\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_phase_specific_set_points``)`\
-\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_daily``)`\
-\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_get_neg_log_likelihood``)`\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_make_positive_definite``)`\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_reconstruct_covariance``)`\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_extract_vcov``)`\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_extract_hessian``)`\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_get_internal_parameters``)`\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_parameter_diagnostics``)`\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_run_multistart``)`\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_linear_combination``)`\
-\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_set_points_var_4``)`\
-\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_static_set_points_var_4``)`\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_phase_specific_set_points_var_4``)`
-
-## Static Set-Point Model
-
-`.setup/data-analysis/data-analysis-001-static-set-points-var-4-manuscript-aligned.R`
-
-Fits the model with set points that are constant over the study.
-
-\
-`data_analysis_static_set_points`` ``<-`` ``function``(``)`` ``{`\
-`  ``root`` ``<-`` ``rprojroot``::`[`is_rstudio_project`](https://rprojroot.r-lib.org/reference/criteria.html)\
-\
-`  ``raw_data`` ``<-`` ``root``$``find_file``(`\
-`    ``".setup"``,`\
-`    ``"data-private"``,`\
-`    ``"daily.Rds"`\
-`  ``)`\
-\
-`  ``if`` ``(``!`[`file.exists`](https://rdrr.io/r/base/files.html)`(``raw_data``)``)`` ``{`\
-`    `[`message`](https://rdrr.io/r/base/message.html)`(``"Raw data file does not exist: "``, ``raw_data``)`\
-`    `[`return`](https://rdrr.io/r/base/function.html)`(`[`invisible`](https://rdrr.io/r/base/invisible.html)`(``NULL``)``)`\
-`  ``}`\
-\
-`  `[`source`](https://rdrr.io/r/base/source.html)`(`\
-`    ``root``$``find_file``(`\
-`      ``".setup"``,`\
-`      ``"data-analysis"``,`\
-`      ``"data-analysis-000-set-point-family-manuscript-aligned.R"`\
-`    ``)`\
-`  ``)`\
-`  ``data_analysis_static_set_points_var_4``(``)`\
-\
-`  ``# Clean up compilation files generated in the project root.`\
-`  ``project_root`` ``<-`` ``root``$``find_file``(``)`\
-\
-`  ``files_to_delete`` ``<-`` `[`list.files`](https://rdrr.io/r/base/list.files.html)`(`\
-`    path ``=`` ``project_root``,`\
-`    pattern ``=`` ``"\\.(c|s|so|o)$"``,`\
-`    full.names ``=`` ``TRUE``,`\
-`    recursive ``=`` ``FALSE``,`\
-`    ignore.case ``=`` ``TRUE`\
-`  ``)`\
-\
-`  ``if`` ``(`[`length`](https://rdrr.io/r/base/length.html)`(``files_to_delete``)`` ``>`` ``0L``)`` ``{`\
-`    `[`file.remove`](https://rdrr.io/r/base/files.html)`(``files_to_delete``)`\
-`  ``}`\
-\
-`  `[`invisible`](https://rdrr.io/r/base/invisible.html)`(``NULL``)`\
-`}`\
-`data_analysis_static_set_points``(``)`\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_static_set_points``)`\
-\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_daily``)`\
-\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_get_neg_log_likelihood``)`\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_make_positive_definite``)`\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_reconstruct_covariance``)`\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_extract_vcov``)`\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_extract_hessian``)`\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_get_internal_parameters``)`\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_parameter_diagnostics``)`\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_run_multistart``)`\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_linear_combination``)`\
-\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_set_points_var_4``)`\
-\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_static_set_points_var_4``)`\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_phase_specific_set_points_var_4``)`
-
-## Schedule Descriptives
-
-`.setup/data-analysis/data-analysis-005-revision-schedule-descriptives.R`
-
-Computes the lengths of the study phases from the study-phase coding of
-the analysis.
-
-\
-`# Revision descriptives for EMO-2026-2640 (light; no model fitting).`\
-`# Study-phase lengths implied by the phase coding used in the analysis scripts.`\
-`# Reads the restricted daily data; skips with a message without it.`\
-`data_analysis_schedule_descriptives`` ``<-`` ``function``(``)`` ``{`\
-`  ``root`` ``<-`` ``rprojroot``::`[`is_rstudio_project`](https://rprojroot.r-lib.org/reference/criteria.html)\
-`  ``raw_data`` ``<-`` ``root``$``find_file``(``".setup"``, ``"data-private"``, ``"daily.Rds"``)`\
-`  ``if`` ``(``!`[`file.exists`](https://rdrr.io/r/base/files.html)`(``raw_data``)``)`` ``{`\
-`    `[`message`](https://rdrr.io/r/base/message.html)`(``"Skipped: data file does not exist: "``, ``raw_data``)`\
-`    `[`return`](https://rdrr.io/r/base/function.html)`(`[`invisible`](https://rdrr.io/r/base/invisible.html)`(``NULL``)``)`\
-`  ``}`\
-`  ``daily`` ``<-`` `[`readRDS`](https://rdrr.io/r/base/readRDS.html)`(``file ``=`` ``raw_data``)`\
-`  ``active`` ``<-`` ``!`[`is.na`](https://rdrr.io/r/base/NA.html)`(``daily``$``ACTIVE_WORK``)`` ``&`` ``daily``$``ACTIVE_WORK`` ``==`` ``1`\
-`  ``start`` ``<-`` `[`tapply`](https://rdrr.io/r/base/tapply.html)`(``X ``=`` ``daily``$``DAY_IN_STUDY``[``active``]``, INDEX ``=`` ``daily``$``PID``[``active``]``, FUN ``=`` ``min``)`\
-`  ``end`` ``<-`` `[`tapply`](https://rdrr.io/r/base/tapply.html)`(``X ``=`` ``daily``$``DAY_IN_STUDY``[``active``]``, INDEX ``=`` ``daily``$``PID``[``active``]``, FUN ``=`` ``max``)`\
-`  ``lengths`` ``<-`` `[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(``pre ``=`` ``start`` ``-`` ``1``, active ``=`` ``end`` ``-`` ``start`` ``+`` ``1``, post ``=`` ``77`` ``-`` ``end``)`\
-`  `[`print`](https://rdrr.io/r/base/print.html)`(`[`sapply`](https://rdrr.io/r/base/lapply.html)`(``X ``=`` ``lengths``, FUN ``=`` ``function``(``x``)`` ``{`\
-`    `[`c`](https://rdrr.io/r/base/c.html)`(`\
-`      median ``=`` ``stats``::`[`median`](https://rdrr.io/r/stats/median.html)`(``x``)``, q1 ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``stats``::`[`quantile`](https://rdrr.io/r/stats/quantile.html)`(``x``, ``.25``)``)``,`\
-`      q3 ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``stats``::`[`quantile`](https://rdrr.io/r/stats/quantile.html)`(``x``, ``.75``)``)``, min ``=`` `[`min`](https://rdrr.io/r/base/Extremes.html)`(``x``)``, max ``=`` `[`max`](https://rdrr.io/r/base/Extremes.html)`(``x``)`\
-`    ``)`\
-`  ``}``)``)`\
-`  `[`print`](https://rdrr.io/r/base/print.html)`(`[`table`](https://rdrr.io/r/base/table.html)`(``daily``$``BIWEEKLY``, useNA ``=`` ``"ifany"``)``)`\
-`  `[`print`](https://rdrr.io/r/base/print.html)`(`[`table`](https://rdrr.io/r/base/table.html)`(``daily``$``DAY_IN_STUDY``[``daily``$``BIWEEKLY`` ``==`` ``1``]``)``)`\
-`  `[`invisible`](https://rdrr.io/r/base/invisible.html)`(``NULL``)`\
-`}`\
-`data_analysis_schedule_descriptives``(``)`\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_schedule_descriptives``)`
-
-## Schedule Checks
-
-`.setup/data-analysis/data-analysis-010-revision-schedule-checks.R`
-
-Counts scheduled and observed person-days and participants by study
-phase, checks the study-phase indicators against the observed variables,
-computes the sample and measure descriptives reported in the Method
-(including multilevel coefficient alpha), and draws the figure of the
-reporting schedule in the supplement. It writes aggregate results only.
-
-\
-`# Schedule checks for the EMO-2026-2640 revision (F2; light; no model fitting).`\
-`# Reads the restricted daily data (.setup/data-private/daily.Rds) and the coded`\
-`# analysis data (.setup/data-private/emotion-data.Rds, written by`\
-`# data-analysis-000) and writes aggregate results only:`\
-`#   .setup/data-analysis/results/derived/F2_person_days.Rds`\
-`#     scheduled and observed person-days and participants by study phase`\
-`#   .setup/data-analysis/results/derived/F2_active_reports.Rds`\
-`#     reports with the active-intervention indicator equal to one, per participant`\
-`#   .setup/data-analysis/results/derived/F2_indicator_check.Rds`\
-`#     missing indicators against observed variables; consistency of the coding`\
-`#   .setup/data-analysis/results/derived/D_descriptives.Rds`\
-`#     sample and measure descriptives reported in the Method (counts, study-phase`\
-`#     lengths, means, multilevel coefficient alpha)`\
-`#   .setup/latex/figures/pdf/emotion-schedule-raster.pdf`\
-`#     participant by study day, study phase and observation status`\
-`# The script stops if a missing indicator falls on a day with an observed`\
-`# analysis variable (the Method states that none does).`\
-`data_analysis_schedule_checks`` ``<-`` ``function``(``few_reports`` ``=`` ``7L``)`` ``{`\
-`  ``root`` ``<-`` ``rprojroot``::`[`is_rstudio_project`](https://rprojroot.r-lib.org/reference/criteria.html)\
-`  ``raw_data`` ``<-`` ``root``$``find_file``(``".setup"``, ``"data-private"``, ``"daily.Rds"``)`\
-`  ``coded_data`` ``<-`` ``root``$``find_file``(``".setup"``, ``"data-private"``, ``"emotion-data.Rds"``)`\
-`  ``if`` ``(``!`[`file.exists`](https://rdrr.io/r/base/files.html)`(``raw_data``)`` ``||`` ``!`[`file.exists`](https://rdrr.io/r/base/files.html)`(``coded_data``)``)`` ``{`\
-`    `[`message`](https://rdrr.io/r/base/message.html)`(``"Data files do not exist: "``, ``raw_data``, ``", "``, ``coded_data``)`\
-`    `[`return`](https://rdrr.io/r/base/function.html)`(`[`invisible`](https://rdrr.io/r/base/invisible.html)`(``NULL``)``)`\
-`  ``}`\
-`  ``daily`` ``<-`` `[`readRDS`](https://rdrr.io/r/base/readRDS.html)`(``file ``=`` ``raw_data``)`\
-`  ``coded`` ``<-`` `[`readRDS`](https://rdrr.io/r/base/readRDS.html)`(``file ``=`` ``coded_data``)`\
-`  ``key`` ``<-`` `[`match`](https://rdrr.io/r/base/match.html)`(`\
-`    x ``=`` `[`paste`](https://rdrr.io/r/base/paste.html)`(``daily``$``PID``, ``daily``$``DAY_IN_STUDY``)``,`\
-`    table ``=`` `[`paste`](https://rdrr.io/r/base/paste.html)`(``coded``$``PID``, ``coded``$``DAY_IN_STUDY``)`\
-`  ``)`\
-`  ``if`` ``(`[`anyNA`](https://rdrr.io/r/base/NA.html)`(``key``)`` ``||`` `[`nrow`](https://rdrr.io/r/base/nrow.html)`(``daily``)`` ``!=`` `[`nrow`](https://rdrr.io/r/base/nrow.html)`(``coded``)``)`` ``{`\
-`    `[`stop`](https://rdrr.io/r/base/stop.html)`(``"daily.Rds and emotion-data.Rds do not have the same participant-days."``)`\
-`  ``}`\
-`  ``coded`` ``<-`` ``coded``[``key``, ``]`\
-`  ``observed`` ``<-`` ``coded``$``ANALYSIS_ANY_OBS`\
-`  ``phase`` ``<-`` ``coded``$``PHASE`\
-`  ``pid`` ``<-`` ``coded``$``PID`\
-`  ``start`` ``<-`` ``coded``$``ACTIVE_START_DAY`\
-`  ``end`` ``<-`` ``coded``$``ACTIVE_END_DAY`\
-`  ``day`` ``<-`` ``coded``$``DAY_IN_STUDY`\
-\
-`  ``# Person-days by study phase.`\
-`  ``person_days`` ``<-`` `[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(`\
-`    phase ``=`` `[`levels`](https://rdrr.io/r/base/levels.html)`(``phase``)``,`\
-`    scheduled ``=`` `[`as.vector`](https://rdrr.io/r/base/vector.html)`(`[`table`](https://rdrr.io/r/base/table.html)`(``phase``)``)``,`\
-`    observed ``=`` `[`as.vector`](https://rdrr.io/r/base/vector.html)`(`[`tapply`](https://rdrr.io/r/base/tapply.html)`(``X ``=`` ``observed``, INDEX ``=`` ``phase``, FUN ``=`` ``sum``)``)``,`\
-`    participants_scheduled ``=`` `[`as.vector`](https://rdrr.io/r/base/vector.html)`(`\
-`      `[`tapply`](https://rdrr.io/r/base/tapply.html)`(``X ``=`` ``pid``, INDEX ``=`` ``phase``, FUN ``=`` ``function``(``x``)`` ``{`\
-`        `[`length`](https://rdrr.io/r/base/length.html)`(`[`unique`](https://rdrr.io/r/base/unique.html)`(``x``)``)`\
-`      ``}``)`\
-`    ``)``,`\
-`    participants_observed ``=`` `[`as.vector`](https://rdrr.io/r/base/vector.html)`(`\
-`      `[`tapply`](https://rdrr.io/r/base/tapply.html)`(``X ``=`` ``pid``[``observed``]``, INDEX ``=`` ``phase``[``observed``]``, FUN ``=`` ``function``(``x``)`` ``{`\
-`        `[`length`](https://rdrr.io/r/base/length.html)`(`[`unique`](https://rdrr.io/r/base/unique.html)`(``x``)``)`\
-`      ``}``)`\
-`    ``)``,`\
-`    stringsAsFactors ``=`` ``FALSE`\
-`  ``)`\
-`  ``person_days``$``observed_fraction`` ``<-`` ``person_days``$``observed`` ``/`` ``person_days``$``scheduled`\
-\
-`  ``# Reports with the active-intervention indicator equal to one.`\
-`  ``active_one`` ``<-`` ``!`[`is.na`](https://rdrr.io/r/base/NA.html)`(``daily``$``ACTIVE_WORK``)`` ``&`` ``daily``$``ACTIVE_WORK`` ``==`` ``1`\
-`  ``n_active_reports`` ``<-`` `[`as.vector`](https://rdrr.io/r/base/vector.html)`(`[`tapply`](https://rdrr.io/r/base/tapply.html)`(``X ``=`` ``active_one``, INDEX ``=`` ``daily``$``PID``, FUN ``=`` ``sum``)``)`\
-`  ``first`` ``<-`` ``!`[`duplicated`](https://rdrr.io/r/base/duplicated.html)`(``pid``)`\
-`  ``active_length`` ``<-`` ``end``[``first``]`` ``-`` ``start``[``first``]`` ``+`` ``1`\
-`  ``observed_post`` ``<-`` `[`as.vector`](https://rdrr.io/r/base/vector.html)`(`\
-`    `[`tapply`](https://rdrr.io/r/base/tapply.html)`(``X ``=`` ``observed`` ``&`` ``phase`` ``==`` ``"post"``, INDEX ``=`` ``pid``, FUN ``=`` ``sum``)`\
-`  ``)`\
-`  ``one_day`` ``<-`` `[`which`](https://rdrr.io/r/base/which.html)`(``active_length`` ``==`` ``1``)`\
-`  ``one_day_cases`` ``<-`` `[`lapply`](https://rdrr.io/r/base/lapply.html)`(`\
-`    X ``=`` ``one_day``,`\
-`    FUN ``=`` ``function``(``i``)`` ``{`\
-`      ``rows`` ``<-`` ``pid`` ``==`` ``pid``[``first``]``[``i``]`\
-`      `[`list`](https://rdrr.io/r/base/list.html)`(`\
-`        active_length ``=`` ``active_length``[``i``]``,`\
-`        n_active_reports ``=`` ``n_active_reports``[``i``]``,`\
-`        last_observed_day ``=`` `[`max`](https://rdrr.io/r/base/Extremes.html)`(``day``[``rows`` ``&`` ``observed``]``)``,`\
-`        active_start_day ``=`` ``start``[``first``]``[``i``]``,`\
-`        observed_days ``=`` `[`as.vector`](https://rdrr.io/r/base/vector.html)`(`\
-`          `[`tapply`](https://rdrr.io/r/base/tapply.html)`(``X ``=`` ``observed``[``rows``]``, INDEX ``=`` ``phase``[``rows``]``, FUN ``=`` ``sum``)`\
-`        ``)``,`\
-`        scheduled_days ``=`` `[`as.vector`](https://rdrr.io/r/base/vector.html)`(`[`table`](https://rdrr.io/r/base/table.html)`(``phase``[``rows``]``)``)`\
-`      ``)`\
-`    ``}`\
-`  ``)`\
-`  ``active_reports`` ``<-`` `[`list`](https://rdrr.io/r/base/list.html)`(`\
-`    n_participants ``=`` `[`length`](https://rdrr.io/r/base/length.html)`(``n_active_reports``)``,`\
-`    few_reports ``=`` ``few_reports``,`\
-`    n_few_reports ``=`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``n_active_reports`` ``<`` ``few_reports``)``,`\
-`    n_active_reports ``=`` `[`summary`](https://rdrr.io/r/base/summary.html)`(``n_active_reports``)``,`\
-`    n_active_reports_table ``=`` `[`table`](https://rdrr.io/r/base/table.html)`(``n_active_reports``)``,`\
-`    active_length ``=`` `[`summary`](https://rdrr.io/r/base/summary.html)`(``active_length``)``,`\
-`    n_no_observed_post ``=`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``observed_post`` ``==`` ``0``)``,`\
-`    n_no_observed_post_few_reports ``=`` `[`sum`](https://rdrr.io/r/base/sum.html)`(`\
-`      ``observed_post`` ``==`` ``0`` ``&`` ``n_active_reports`` ``<`` ``few_reports`\
-`    ``)``,`\
-`    one_day_cases ``=`` ``one_day_cases`\
-`  ``)`\
-\
-`  ``# Missing indicators against observed analysis variables.`\
-`  ``missing_work`` ``<-`` `[`is.na`](https://rdrr.io/r/base/NA.html)`(``daily``$``ACTIVE_WORK``)`\
-`  ``missing_all`` ``<-`` `[`is.na`](https://rdrr.io/r/base/NA.html)`(``daily``$``ACTIVE_ALL``)`\
-`  ``inside`` ``<-`` ``day`` ``>=`` ``start`` ``&`` ``day`` ``<=`` ``end`\
-`  ``indicator_check`` ``<-`` `[`list`](https://rdrr.io/r/base/list.html)`(`\
-`    n_person_days ``=`` `[`nrow`](https://rdrr.io/r/base/nrow.html)`(``daily``)``,`\
-`    n_missing_active_work ``=`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``missing_work``)``,`\
-`    n_missing_active_all ``=`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``missing_all``)``,`\
-`    n_missing_on_observed_day ``=`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``(``missing_work`` ``|`` ``missing_all``)`` ``&`` ``observed``)``,`\
-`    n_observed_person_days ``=`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``observed``)``,`\
-`    n_work_zero_inside_window ``=`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``!``missing_work`` ``&`` ``daily``$``ACTIVE_WORK`` ``==`` ``0`` ``&`` ``inside``)``,`\
-`    n_all_zero_after_start ``=`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``!``missing_all`` ``&`` ``daily``$``ACTIVE_ALL`` ``==`` ``0`` ``&`` ``day`` ``>=`` ``start``)``,`\
-`    n_all_one_before_start ``=`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``!``missing_all`` ``&`` ``daily``$``ACTIVE_ALL`` ``==`` ``1`` ``&`` ``day`` ``<`` ``start``)`\
-`  ``)`\
-`  ``if`` ``(``indicator_check``$``n_missing_on_observed_day`` ``>`` ``0L``)`` ``{`\
-`    `[`stop`](https://rdrr.io/r/base/stop.html)`(`\
-`      ``indicator_check``$``n_missing_on_observed_day``,`\
-`      ``" missing intervention indicators fall on days with an observed variable."`\
-`    ``)`\
-`  ``}`\
-\
-`  ``# Descriptives for the Method.`\
-`  ``analysis`` ``<-`` `[`c`](https://rdrr.io/r/base/c.html)`(``"PE10"``, ``"NE10"``, ``"DAILYMED_INF"``, ``"DAILYINT"``)`\
-`  ``complete`` ``<-`` ``stats``::`[`complete.cases`](https://rdrr.io/r/stats/complete.cases.html)`(``coded``[``, ``analysis``]``)`\
-`  ``complete_days`` ``<-`` `[`as.vector`](https://rdrr.io/r/base/vector.html)`(`[`tapply`](https://rdrr.io/r/base/tapply.html)`(``X ``=`` ``complete``, INDEX ``=`` ``pid``, FUN ``=`` ``sum``)``)`\
-`  ``lengths`` ``<-`` `[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(`\
-`    pre ``=`` ``start``[``first``]`` ``-`` ``1``,`\
-`    active ``=`` ``end``[``first``]`` ``-`` ``start``[``first``]`` ``+`` ``1``,`\
-`    post ``=`` `[`max`](https://rdrr.io/r/base/Extremes.html)`(``day``)`` ``-`` ``end``[``first``]`\
-`  ``)`\
-`  ``length_summary`` ``<-`` `[`sapply`](https://rdrr.io/r/base/lapply.html)`(`\
-`    X ``=`` ``lengths``,`\
-`    FUN ``=`` ``function``(``x``)`` ``{`\
-`      `[`c`](https://rdrr.io/r/base/c.html)`(`\
-`        median ``=`` ``stats``::`[`median`](https://rdrr.io/r/stats/median.html)`(``x``)``,`\
-`        q1 ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``stats``::`[`quantile`](https://rdrr.io/r/stats/quantile.html)`(``x ``=`` ``x``, probs ``=`` ``0.25``)``)``,`\
-`        q3 ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``stats``::`[`quantile`](https://rdrr.io/r/stats/quantile.html)`(``x ``=`` ``x``, probs ``=`` ``0.75``)``)``,`\
-`        min ``=`` `[`min`](https://rdrr.io/r/base/Extremes.html)`(``x``)``,`\
-`        max ``=`` `[`max`](https://rdrr.io/r/base/Extremes.html)`(``x``)`\
-`      ``)`\
-`    ``}`\
-`  ``)`\
-`  ``measures`` ``<-`` `[`sapply`](https://rdrr.io/r/base/lapply.html)`(`\
-`    X ``=`` ``analysis``,`\
-`    FUN ``=`` ``function``(``x``)`` ``{`\
-`      ``y`` ``<-`` ``coded``[[``x``]``]`\
-`      `[`c`](https://rdrr.io/r/base/c.html)`(`\
-`        mean ``=`` `[`mean`](https://rdrr.io/r/base/mean.html)`(``y``, na.rm ``=`` ``TRUE``)``,`\
-`        sd ``=`` ``stats``::`[`sd`](https://rdrr.io/r/stats/sd.html)`(``y``, na.rm ``=`` ``TRUE``)``,`\
-`        min ``=`` `[`min`](https://rdrr.io/r/base/Extremes.html)`(``y``, na.rm ``=`` ``TRUE``)``,`\
-`        max ``=`` `[`max`](https://rdrr.io/r/base/Extremes.html)`(``y``, na.rm ``=`` ``TRUE``)`\
-`      ``)`\
-`    ``}`\
-`  ``)`\
-`  ``items`` ``<-`` `[`list`](https://rdrr.io/r/base/list.html)`(`\
-`    PE10 ``=`` `[`paste0`](https://rdrr.io/r/base/paste.html)`(`\
-`      ``"DAILYDES_"``,`\
-`      `[`c`](https://rdrr.io/r/base/c.html)`(``"AMUSE"``, ``"AWE"``, ``"GRATE"``, ``"HOPE"``, ``"INSP"``, ``"INTER"``, ``"GLAD"``, ``"LOVE"``, ``"PROUD"``, ``"SERE"``)`\
-`    ``)``,`\
-`    NE10 ``=`` `[`paste0`](https://rdrr.io/r/base/paste.html)`(`\
-`      ``"DAILYDES_"``,`\
-`      `[`c`](https://rdrr.io/r/base/c.html)`(``"ANGRY"``, ``"ASHM"``, ``"SCORN"``, ``"DISG"``, ``"EMB"``, ``"GUILT"``, ``"HATE"``, ``"SAD"``, ``"SCARE"``, ``"STRE"``)`\
-`    ``)`\
-`  ``)`\
-`  ``alpha`` ``<-`` ``function``(``covariance``)`` ``{`\
-`    ``k`` ``<-`` `[`ncol`](https://rdrr.io/r/base/nrow.html)`(``covariance``)`\
-`    ``k`` ``/`` ``(``k`` ``-`` ``1``)`` ``*`` ``(``1`` ``-`` `[`sum`](https://rdrr.io/r/base/sum.html)`(`[`diag`](https://rdrr.io/r/base/diag.html)`(``covariance``)``)`` ``/`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``covariance``)``)`\
-`  ``}`\
-`  ``multilevel_alpha`` ``<-`` `[`sapply`](https://rdrr.io/r/base/lapply.html)`(`\
-`    X ``=`` ``items``,`\
-`    FUN ``=`` ``function``(``cols``)`` ``{`\
-`      ``x`` ``<-`` `[`as.matrix`](https://rdrr.io/r/base/matrix.html)`(``coded``[``, ``cols``]``)`\
-`      ``person_means`` ``<-`` `[`apply`](https://rdrr.io/r/base/apply.html)`(`\
-`        X ``=`` ``x``,`\
-`        MARGIN ``=`` ``2``,`\
-`        FUN ``=`` ``function``(``y``)`` ``{`\
-`          `[`tapply`](https://rdrr.io/r/base/tapply.html)`(``X ``=`` ``y``, INDEX ``=`` ``pid``, FUN ``=`` ``mean``, na.rm ``=`` ``TRUE``)`\
-`        ``}`\
-`      ``)`\
-`      ``centered`` ``<-`` ``x`` ``-`` ``person_means``[`[`match`](https://rdrr.io/r/base/match.html)`(``x ``=`` ``pid``, table ``=`` `[`rownames`](https://rdrr.io/r/base/colnames.html)`(``person_means``)``)``, ``]`\
-`      `[`c`](https://rdrr.io/r/base/c.html)`(`\
-`        within ``=`` ``alpha``(``covariance ``=`` ``stats``::`[`cov`](https://rdrr.io/r/stats/cor.html)`(``x ``=`` ``centered``, use ``=`` ``"pairwise.complete.obs"``)``)``,`\
-`        between ``=`` ``alpha``(``covariance ``=`` ``stats``::`[`cov`](https://rdrr.io/r/stats/cor.html)`(``x ``=`` ``person_means``, use ``=`` ``"pairwise.complete.obs"``)``)`\
-`      ``)`\
-`    ``}`\
-`  ``)`\
-`  ``descriptives`` ``<-`` `[`list`](https://rdrr.io/r/base/list.html)`(`\
-`    n_participants ``=`` `[`length`](https://rdrr.io/r/base/length.html)`(`[`unique`](https://rdrr.io/r/base/unique.html)`(``pid``)``)``,`\
-`    n_days ``=`` `[`max`](https://rdrr.io/r/base/Extremes.html)`(``day``)``,`\
-`    n_person_days ``=`` `[`nrow`](https://rdrr.io/r/base/nrow.html)`(``coded``)``,`\
-`    n_biweekly ``=`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``daily``$``BIWEEKLY`` ``==`` ``1``, na.rm ``=`` ``TRUE``)``,`\
-`    n_any_observed ``=`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``observed``)``,`\
-`    n_complete ``=`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``complete``)``,`\
-`    complete_days ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(`\
-`      mean ``=`` `[`mean`](https://rdrr.io/r/base/mean.html)`(``complete_days``)``,`\
-`      sd ``=`` ``stats``::`[`sd`](https://rdrr.io/r/stats/sd.html)`(``complete_days``)``,`\
-`      median ``=`` ``stats``::`[`median`](https://rdrr.io/r/stats/median.html)`(``complete_days``)`\
-`    ``)``,`\
-`    phase_lengths ``=`` ``length_summary``,`\
-`    measures ``=`` ``measures``,`\
-`    multilevel_alpha ``=`` ``multilevel_alpha`\
-`  ``)`\
-\
-`  ``out_dir`` ``<-`` `[`file.path`](https://rdrr.io/r/base/file.path.html)`(``root``$``find_file``(``".setup"``)``, ``"data-analysis"``, ``"results"``, ``"derived"``)`\
-`  `[`saveRDS`](https://rdrr.io/r/base/readRDS.html)`(``object ``=`` ``descriptives``, file ``=`` `[`file.path`](https://rdrr.io/r/base/file.path.html)`(``out_dir``, ``"D_descriptives.Rds"``)``)`\
-`  `[`saveRDS`](https://rdrr.io/r/base/readRDS.html)`(``object ``=`` ``person_days``, file ``=`` `[`file.path`](https://rdrr.io/r/base/file.path.html)`(``out_dir``, ``"F2_person_days.Rds"``)``)`\
-`  `[`saveRDS`](https://rdrr.io/r/base/readRDS.html)`(``object ``=`` ``active_reports``, file ``=`` `[`file.path`](https://rdrr.io/r/base/file.path.html)`(``out_dir``, ``"F2_active_reports.Rds"``)``)`\
-`  `[`saveRDS`](https://rdrr.io/r/base/readRDS.html)`(``object ``=`` ``indicator_check``, file ``=`` `[`file.path`](https://rdrr.io/r/base/file.path.html)`(``out_dir``, ``"F2_indicator_check.Rds"``)``)`\
-\
-`  ``# Raster: participants (rows, ordered by active start and length) by study day.`\
-`  ``# Colour codes study phase (Okabe-Ito); observed days are dark, unobserved light.`\
-`  ``ids`` ``<-`` `[`unique`](https://rdrr.io/r/base/unique.html)`(``pid``)`\
-`  ``order_ids`` ``<-`` ``ids``[`[`order`](https://rdrr.io/r/base/order.html)`(``start``[``first``]``, ``active_length``)``]`\
-`  ``grid`` ``<-`` `[`matrix`](https://rdrr.io/r/base/matrix.html)`(`\
-`    data ``=`` ``NA_integer_``,`\
-`    nrow ``=`` `[`length`](https://rdrr.io/r/base/length.html)`(``order_ids``)``,`\
-`    ncol ``=`` `[`max`](https://rdrr.io/r/base/Extremes.html)`(``day``)`\
-`  ``)`\
-`  ``row_of`` ``<-`` `[`match`](https://rdrr.io/r/base/match.html)`(``x ``=`` ``pid``, table ``=`` ``order_ids``)`\
-`  ``grid``[`[`cbind`](https://rdrr.io/r/base/cbind.html)`(``row_of``, ``day``)``]`` ``<-`` ``(`[`as.integer`](https://rdrr.io/r/base/integer.html)`(``phase``)`` ``-`` ``1L``)`` ``*`` ``2L`` ``+`` `[`ifelse`](https://rdrr.io/r/base/ifelse.html)`(``observed``, ``2L``, ``1L``)`\
-`  ``okabe_ito`` ``<-`` ``grDevices``::`[`palette.colors`](https://rdrr.io/r/grDevices/palette.html)`(``n ``=`` ``8``, palette ``=`` ``"Okabe-Ito"``)`\
-`  ``phase_cols`` ``<-`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``okabe_ito``[``2``:``4``]``)`\
-`  ``light`` ``<-`` `[`vapply`](https://rdrr.io/r/base/lapply.html)`(`\
-`    X ``=`` ``phase_cols``,`\
-`    FUN ``=`` ``function``(``col``)`` ``{`\
-`      ``grDevices``::`[`colorRampPalette`](https://rdrr.io/r/grDevices/colorRamp.html)`(``colors ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``"white"``, ``col``)``)``(``5``)``[``2``]`\
-`    ``}``,`\
-`    FUN.VALUE ``=`` `[`character`](https://rdrr.io/r/base/character.html)`(``1``)`\
-`  ``)`\
-`  ``cols`` ``<-`` `[`as.vector`](https://rdrr.io/r/base/vector.html)`(`[`rbind`](https://rdrr.io/r/base/cbind.html)`(``light``, ``phase_cols``)``)`\
-`  ``output`` ``<-`` ``root``$``find_file``(``".setup"``, ``"latex"``, ``"figures"``, ``"pdf"``)`\
-`  ``grDevices``::`[`pdf`](https://rdrr.io/r/grDevices/pdf.html)`(`\
-`    file ``=`` `[`file.path`](https://rdrr.io/r/base/file.path.html)`(``output``, ``"emotion-schedule-raster.pdf"``)``,`\
-`    width ``=`` ``6.5``,`\
-`    height ``=`` ``6.5`\
-`  ``)`\
-`  ``graphics``::`[`par`](https://rdrr.io/r/graphics/par.html)`(``mar ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``6.2``, ``4.2``, ``0.6``, ``0.6``)``, mgp ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``2.4``, ``0.7``, ``0``)``)`\
-`  ``graphics``::`[`image`](https://rdrr.io/r/graphics/image.html)`(`\
-`    x ``=`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(`[`ncol`](https://rdrr.io/r/base/nrow.html)`(``grid``)``)``,`\
-`    y ``=`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(`[`nrow`](https://rdrr.io/r/base/nrow.html)`(``grid``)``)``,`\
-`    z ``=`` `[`t`](https://rdrr.io/r/base/t.html)`(``grid``)``,`\
-`    col ``=`` ``cols``,`\
-`    breaks ``=`` `[`seq`](https://rdrr.io/r/base/seq.html)`(``from ``=`` ``0.5``, to ``=`` ``6.5``, by ``=`` ``1``)``,`\
-`    xlab ``=`` ``"Study day"``,`\
-`    ylab ``=`` ``"Participant (ordered by start of active intervention)"``,`\
-`    yaxt ``=`` ``"n"``,`\
-`    las ``=`` ``1``,`\
-`    useRaster ``=`` ``TRUE`\
-`  ``)`\
-`  ``graphics``::`[`legend`](https://rdrr.io/r/graphics/legend.html)`(`\
-`    x ``=`` ``"bottom"``,`\
-`    inset ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``0``, ``-``0.2``)``,`\
-`    xpd ``=`` ``TRUE``,`\
-`    ncol ``=`` ``3``,`\
-`    bty ``=`` ``"n"``,`\
-`    cex ``=`` ``0.75``,`\
-`    fill ``=`` ``cols``,`\
-`    legend ``=`` `[`paste`](https://rdrr.io/r/base/paste.html)`(`\
-`      `[`rep`](https://rdrr.io/r/base/rep.html)`(``x ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``"Pre-intervention"``, ``"Active intervention"``, ``"Post-intervention"``)``, each ``=`` ``2``)``,`\
-`      `[`rep`](https://rdrr.io/r/base/rep.html)`(``x ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``"(no report)"``, ``"(report)"``)``, times ``=`` ``3``)`\
-`    ``)`\
-`  ``)`\
-`  ``grDevices``::`[`dev.off`](https://rdrr.io/r/grDevices/dev.html)`(``)`\
-`  `[`invisible`](https://rdrr.io/r/base/invisible.html)`(`[`list`](https://rdrr.io/r/base/list.html)`(`\
-`    person_days ``=`` ``person_days``,`\
-`    active_reports ``=`` ``active_reports``,`\
-`    indicator_check ``=`` ``indicator_check`\
-`  ``)``)`\
-`}`\
-`data_analysis_schedule_checks``(``)`\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_schedule_checks``)`
-
-## Derived Quantities
-
-`.setup/data-analysis/data-analysis-006-revision-derived-quantities.R`
-
-Fits no model. From the saved static and study-phase fits it computes
-the likelihood-ratio comparison, the between-person and innovation
-covariances and correlations with intervals, Monte Carlo impulse
-responses and half-lives, the variance decomposition by variable, and
-Wald *p* values with the Benjamini–Hochberg adjustment across the
-cross-regressive paths. The Monte Carlo draws use the Cholesky factor of
-the parameter covariance matrix, so a seed gives the same draws on any
-machine.
-
-\
-`# Derived quantities for the EMO-2026-2640 revision (A1-A6 in`\
-`# .setup/ai/specs/2026-11-13-emo-revision-final-plan.md).`\
-`#`\
-`# This script does NOT fit models. It reads the saved fits written by scripts`\
-`# 001 (static) and 003 (phase-specific) from .setup/data-analysis/results/`\
-`# (data-analysis-results-io.R), then computes:`\
-`#   A1  static versus phase-specific comparison (LRT, AIC, BIC, B side by side)`\
-`#   A2  Sigma_u and Psi with standard errors and CIs; correlations with CIs`\
-`#   A3  Monte Carlo impulse responses, half-lives, standardized CR paths`\
-`#   A4  variance decomposition (between person, study phase, daily) by process`\
-`#   A6  Wald p values with Benjamini-Hochberg adjustment`\
-`#`\
-`# The Monte Carlo draws use the Cholesky factor of the parameter covariance`\
-`# matrix, so the same seed gives the same draws on any machine.`\
-`#`\
-`# make all sources it (rProject::DataAnalysis()). It needs the private fit`\
-`# results (meta, estimates, inference, multistart, analysis-data); without the`\
-`# phase-specific fit it skips with a message.`\
-\
-`data_analysis_revision_derived`` ``<-`` ``function``(``n_draws`` ``=`` ``10000L``,`\
-`                                           ``seed`` ``=`` ``20261113L``,`\
-`                                           ``horizon`` ``=`` ``14L``,`\
-`                                           ``level`` ``=`` ``0.95``)`` ``{`\
-`  ``root`` ``<-`` ``rprojroot``::`[`is_rstudio_project`](https://rprojroot.r-lib.org/reference/criteria.html)\
-`  `[`source`](https://rdrr.io/r/base/source.html)`(``root``$``find_file``(``".setup"``, ``"data-analysis"``, ``"data-analysis-results-io.R"``)``)`\
-`  ``z_crit`` ``<-`` ``stats``::`[`qnorm`](https://rdrr.io/r/stats/Normal.html)`(``1`` ``-`` ``(``1`` ``-`` ``level``)`` ``/`` ``2``)`\
-\
-`  ``read_fit`` ``<-`` ``function``(``tag``)`` ``{`\
-`    ``answer`` ``<-`` ``set_point_read_results``(`\
-`      tag ``=`` ``tag``,`\
-`      parts ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``"meta"``, ``"estimates"``, ``"inference"``, ``"multistart"``, ``"analysis-data"``)``,`\
-`      root ``=`` ``root`\
-`    ``)`\
-`    ``if`` ``(`[`is.null`](https://rdrr.io/r/base/NULL.html)`(``answer``)``)`` ``{`\
-`      `[`message`](https://rdrr.io/r/base/message.html)`(``"Fit not found, skipped: "``, ``tag``)`\
-`    ``}`\
-`    ``answer`\
-`  ``}`\
-\
-`  ``fit_static`` ``<-`` ``read_fit``(``"static"``)`\
-`  ``fit_phase`` ``<-`` ``read_fit``(``"phase"``)`\
-`  ``if`` ``(`[`is.null`](https://rdrr.io/r/base/NULL.html)`(``fit_phase``)``)`` ``{`\
-`    `[`message`](https://rdrr.io/r/base/message.html)`(``"Skipped: the phase-specific fit (script 003) is not available."``)`\
-`    `[`return`](https://rdrr.io/r/base/function.html)`(`[`invisible`](https://rdrr.io/r/base/invisible.html)`(``NULL``)``)`\
-`  ``}`\
-\
-`  ``observed`` ``<-`` ``fit_phase``$``observed`\
-`  ``k`` ``<-`` `[`length`](https://rdrr.io/r/base/length.html)`(``observed``)`\
-`  ``coef_phase`` ``<-`` ``fit_phase``$``coefficients`\
-`  ``v_phase`` ``<-`` ``fit_phase``$``parameter_diagnostics``$``vcov`\
-\
-`  ``if`` ``(`[`is.null`](https://rdrr.io/r/base/NULL.html)`(``v_phase``)`` ``||`` ``!`[`all`](https://rdrr.io/r/base/all.html)`(`[`names`](https://rdrr.io/r/base/names.html)`(``coef_phase``)`` `[`%in%`](https://rdrr.io/r/base/match.html)` `[`rownames`](https://rdrr.io/r/base/colnames.html)`(``v_phase``)``)``)`` ``{`\
-`    `[`stop`](https://rdrr.io/r/base/stop.html)`(``"The phase fit has no usable parameter covariance matrix."``)`\
-`  ``}`\
-\
-`  ``## -- helpers --------------------------------------------------------------`\
-`  ``pair_names`` ``<-`` ``function``(``prefix``)`` ``{`\
-`    ``out`` ``<-`` `[`matrix`](https://rdrr.io/r/base/matrix.html)`(``""``, nrow ``=`` ``k``, ncol ``=`` ``k``)`\
-`    ``for`` ``(``r`` ``in`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(``k``)``)`` ``{`\
-`      ``for`` ``(``c`` ``in`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(``r``)``)`` ``{`\
-`        ``out``[``r``, ``c``]`` ``<-`` ``out``[``c``, ``r``]`` ``<-`` `[`paste0`](https://rdrr.io/r/base/paste.html)`(``prefix``, ``"_"``, ``r``, ``"_"``, ``c``)`\
-`      ``}`\
-`    ``}`\
-`    ``out`\
-`  ``}`\
-`  ``psi_names`` ``<-`` ``pair_names``(``"psi"``)`\
-`  ``tau_names`` ``<-`` ``pair_names``(``"tau_kappa"``)`\
-`  ``beta_names`` ``<-`` `[`matrix`](https://rdrr.io/r/base/matrix.html)`(`\
-`    `[`paste0`](https://rdrr.io/r/base/paste.html)`(``"beta_"``, `[`rep`](https://rdrr.io/r/base/rep.html)`(`[`seq_len`](https://rdrr.io/r/base/seq.html)`(``k``)``, each ``=`` ``k``)``, ``"_"``, `[`rep`](https://rdrr.io/r/base/rep.html)`(`[`seq_len`](https://rdrr.io/r/base/seq.html)`(``k``)``, times ``=`` ``k``)``)``,`\
-`    nrow ``=`` ``k``,`\
-`    byrow ``=`` ``TRUE`\
-`  ``)`\
-`  ``delta_i_names`` ``<-`` `[`paste0`](https://rdrr.io/r/base/paste.html)`(``"delta_"``, `[`seq_len`](https://rdrr.io/r/base/seq.html)`(``k``)``, ``"_I"``)`\
-`  ``delta_p_names`` ``<-`` `[`paste0`](https://rdrr.io/r/base/paste.html)`(``"delta_"``, `[`seq_len`](https://rdrr.io/r/base/seq.html)`(``k``)``, ``"_P"``)`\
-\
-`  ``build_matrix`` ``<-`` ``function``(``names_matrix``, ``estimates``)`` ``{`\
-`    ``out`` ``<-`` `[`matrix`](https://rdrr.io/r/base/matrix.html)`(``estimates``[``names_matrix``]``, nrow ``=`` ``k``, ncol ``=`` ``k``)`\
-`    `[`dimnames`](https://rdrr.io/r/base/dimnames.html)`(``out``)`` ``<-`` `[`list`](https://rdrr.io/r/base/list.html)`(``observed``, ``observed``)`\
-`    ``out`\
-`  ``}`\
-\
-`  ``stationary_cov`` ``<-`` ``function``(``b``, ``psi``)`` ``{`\
-`    ``vec_psi`` ``<-`` `[`as.vector`](https://rdrr.io/r/base/vector.html)`(``psi``)`\
-`    ``sol`` ``<-`` `[`solve`](https://rdrr.io/r/base/solve.html)`(`[`diag`](https://rdrr.io/r/base/diag.html)`(``k`` ``*`` ``k``)`` ``-`` `[`kronecker`](https://rdrr.io/r/base/kronecker.html)`(``b``, ``b``)``, ``vec_psi``)`\
-`    ``out`` ``<-`` `[`matrix`](https://rdrr.io/r/base/matrix.html)`(``sol``, nrow ``=`` ``k``, ncol ``=`` ``k``)`\
-`    ``(``out`` ``+`` `[`t`](https://rdrr.io/r/base/t.html)`(``out``)``)`` ``/`` ``2`\
-`  ``}`\
-\
-`  ``is_pd`` ``<-`` ``function``(``x``)`` ``{`\
-`    `[`all`](https://rdrr.io/r/base/all.html)`(`[`eigen`](https://rdrr.io/r/base/eigen.html)`(``x``, symmetric ``=`` ``TRUE``, only.values ``=`` ``TRUE``)``$``values`` ``>`` ``0``)`\
-`  ``}`\
-\
-`  ``## Delta-method SE and CI of g(theta) using a numerical gradient.`\
-`  ``delta_method`` ``<-`` ``function``(``g``, ``theta``, ``v_sub``, ``step`` ``=`` ``1e-6``)`` ``{`\
-`    ``est`` ``<-`` ``g``(``theta``)`\
-`    ``grad`` ``<-`` `[`vapply`](https://rdrr.io/r/base/lapply.html)`(`\
-`      X ``=`` `[`seq_along`](https://rdrr.io/r/base/seq.html)`(``theta``)``,`\
-`      FUN ``=`` ``function``(``i``)`` ``{`\
-`        ``up`` ``<-`` ``theta`\
-`        ``dn`` ``<-`` ``theta`\
-`        ``h`` ``<-`` ``step`` ``*`` `[`max`](https://rdrr.io/r/base/Extremes.html)`(``1``, `[`abs`](https://rdrr.io/r/base/MathFun.html)`(``theta``[``i``]``)``)`\
-`        ``up``[``i``]`` ``<-`` ``up``[``i``]`` ``+`` ``h`\
-`        ``dn``[``i``]`` ``<-`` ``dn``[``i``]`` ``-`` ``h`\
-`        ``(``g``(``up``)`` ``-`` ``g``(``dn``)``)`` ``/`` ``(``2`` ``*`` ``h``)`\
-`      ``}``,`\
-`      FUN.VALUE ``=`` `[`numeric`](https://rdrr.io/r/base/numeric.html)`(``1``)`\
-`    ``)`\
-`    ``se`` ``<-`` `[`sqrt`](https://rdrr.io/r/base/MathFun.html)`(`[`as.numeric`](https://rdrr.io/r/base/numeric.html)`(`[`t`](https://rdrr.io/r/base/t.html)`(``grad``)`` `[`%*%`](https://rdrr.io/r/base/matmult.html)` ``v_sub`` `[`%*%`](https://rdrr.io/r/base/matmult.html)` ``grad``)``)`\
-`    `[`c`](https://rdrr.io/r/base/c.html)`(``estimate ``=`` ``est``, se ``=`` ``se``, lower ``=`` ``est`` ``-`` ``z_crit`` ``*`` ``se``, upper ``=`` ``est`` ``+`` ``z_crit`` ``*`` ``se``)`\
-`  ``}`\
-\
-`  ``## -- A2: Sigma_u and Psi with SEs/CIs, correlations -----------------------`\
-`  ``cov_table`` ``<-`` ``function``(``names_matrix``, ``label``)`` ``{`\
-`    ``rows`` ``<-`` `[`list`](https://rdrr.io/r/base/list.html)`(``)`\
-`    ``for`` ``(``r`` ``in`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(``k``)``)`` ``{`\
-`      ``for`` ``(``c`` ``in`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(``r``)``)`` ``{`\
-`        ``nm`` ``<-`` ``names_matrix``[``r``, ``c``]`\
-`        ``est`` ``<-`` ``coef_phase``[[``nm``]``]`\
-`        ``se`` ``<-`` `[`sqrt`](https://rdrr.io/r/base/MathFun.html)`(``v_phase``[``nm``, ``nm``]``)`\
-`        ``rows``[[`[`length`](https://rdrr.io/r/base/length.html)`(``rows``)`` ``+`` ``1L``]``]`` ``<-`` `[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(`\
-`          matrix ``=`` ``label``,`\
-`          row ``=`` ``observed``[``r``]``,`\
-`          column ``=`` ``observed``[``c``]``,`\
-`          parameter ``=`` ``nm``,`\
-`          estimate ``=`` ``est``,`\
-`          se ``=`` ``se``,`\
-`          lower_95 ``=`` ``est`` ``-`` ``z_crit`` ``*`` ``se``,`\
-`          upper_95 ``=`` ``est`` ``+`` ``z_crit`` ``*`` ``se``,`\
-`          p_value ``=`` ``2`` ``*`` ``stats``::`[`pnorm`](https://rdrr.io/r/stats/Normal.html)`(``-`[`abs`](https://rdrr.io/r/base/MathFun.html)`(``est`` ``/`` ``se``)``)``,`\
-`          stringsAsFactors ``=`` ``FALSE`\
-`        ``)`\
-`      ``}`\
-`    ``}`\
-`    `[`do.call`](https://rdrr.io/r/base/do.call.html)`(``what ``=`` ``rbind``, args ``=`` ``rows``)`\
-`  ``}`\
-\
-`  ``cor_table`` ``<-`` ``function``(``names_matrix``, ``label``)`` ``{`\
-`    ``sel`` ``<-`` `[`unique`](https://rdrr.io/r/base/unique.html)`(`[`as.vector`](https://rdrr.io/r/base/vector.html)`(``names_matrix``)``)`\
-`    ``theta`` ``<-`` ``coef_phase``[``sel``]`\
-`    ``v_sub`` ``<-`` ``v_phase``[``sel``, ``sel``, drop ``=`` ``FALSE``]`\
-`    ``rows`` ``<-`` `[`list`](https://rdrr.io/r/base/list.html)`(``)`\
-`    ``for`` ``(``r`` ``in`` ``2``:``k``)`` ``{`\
-`      ``for`` ``(``c`` ``in`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(``r`` ``-`` ``1L``)``)`` ``{`\
-`        ``g`` ``<-`` ``function``(``par``)`` ``{`\
-`          ``cov_value`` ``<-`` ``par``[[``names_matrix``[``r``, ``c``]``]``]`\
-`          ``cov_value`` ``/`` `[`sqrt`](https://rdrr.io/r/base/MathFun.html)`(``par``[[``names_matrix``[``r``, ``r``]``]``]`` ``*`` ``par``[[``names_matrix``[``c``, ``c``]``]``]``)`\
-`        ``}`\
-`        ``dm`` ``<-`` ``delta_method``(``g ``=`` ``g``, theta ``=`` ``theta``, v_sub ``=`` ``v_sub``)`\
-`        ``## Fisher z interval keeps the CI inside (-1, 1).`\
-`        ``fz`` ``<-`` `[`atanh`](https://rdrr.io/r/base/Hyperbolic.html)`(``dm``[[``"estimate"``]``]``)`\
-`        ``fz_se`` ``<-`` ``dm``[[``"se"``]``]`` ``/`` ``(``1`` ``-`` ``dm``[[``"estimate"``]``]``^``2``)`\
-`        ``rows``[[`[`length`](https://rdrr.io/r/base/length.html)`(``rows``)`` ``+`` ``1L``]``]`` ``<-`` `[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(`\
-`          matrix ``=`` ``label``,`\
-`          row ``=`` ``observed``[``r``]``,`\
-`          column ``=`` ``observed``[``c``]``,`\
-`          estimate ``=`` ``dm``[[``"estimate"``]``]``,`\
-`          se ``=`` ``dm``[[``"se"``]``]``,`\
-`          lower_95 ``=`` `[`tanh`](https://rdrr.io/r/base/Hyperbolic.html)`(``fz`` ``-`` ``z_crit`` ``*`` ``fz_se``)``,`\
-`          upper_95 ``=`` `[`tanh`](https://rdrr.io/r/base/Hyperbolic.html)`(``fz`` ``+`` ``z_crit`` ``*`` ``fz_se``)``,`\
-`          stringsAsFactors ``=`` ``FALSE`\
-`        ``)`\
-`      ``}`\
-`    ``}`\
-`    `[`do.call`](https://rdrr.io/r/base/do.call.html)`(``what ``=`` ``rbind``, args ``=`` ``rows``)`\
-`  ``}`\
-\
-`  ``table_covariances`` ``<-`` `[`rbind`](https://rdrr.io/r/base/cbind.html)`(`\
-`    ``cov_table``(``names_matrix ``=`` ``tau_names``, label ``=`` ``"Sigma_u"``)``,`\
-`    ``cov_table``(``names_matrix ``=`` ``psi_names``, label ``=`` ``"Psi"``)`\
-`  ``)`\
-`  ``table_correlations`` ``<-`` `[`rbind`](https://rdrr.io/r/base/cbind.html)`(`\
-`    ``cor_table``(``names_matrix ``=`` ``tau_names``, label ``=`` ``"Sigma_u"``)``,`\
-`    ``cor_table``(``names_matrix ``=`` ``psi_names``, label ``=`` ``"Psi"``)`\
-`  ``)`\
-\
-`  ``## -- Monte Carlo draws (A3, A4) -------------------------------------------`\
-`  ``mc_names`` ``<-`` `[`unique`](https://rdrr.io/r/base/unique.html)`(`[`c`](https://rdrr.io/r/base/c.html)`(`\
-`    `[`as.vector`](https://rdrr.io/r/base/vector.html)`(``beta_names``)``, `[`as.vector`](https://rdrr.io/r/base/vector.html)`(``psi_names``)``, `[`as.vector`](https://rdrr.io/r/base/vector.html)`(``tau_names``)``,`\
-`    ``delta_i_names``, ``delta_p_names`\
-`  ``)``)`\
-`  ``mc_mean`` ``<-`` ``coef_phase``[``mc_names``]`\
-`  ``mc_v`` ``<-`` ``v_phase``[``mc_names``, ``mc_names``, drop ``=`` ``FALSE``]`\
-`  ``mc_v`` ``<-`` ``(``mc_v`` ``+`` `[`t`](https://rdrr.io/r/base/t.html)`(``mc_v``)``)`` ``/`` ``2`\
-`  ``mc_root`` ``<-`` `[`chol`](https://rdrr.io/r/base/chol.html)`(``mc_v``)`\
-`  `[`set.seed`](https://rdrr.io/r/base/Random.html)`(``seed``)`\
-`  ``z_draws`` ``<-`` `[`matrix`](https://rdrr.io/r/base/matrix.html)`(``stats``::`[`rnorm`](https://rdrr.io/r/stats/Normal.html)`(``n_draws`` ``*`` `[`length`](https://rdrr.io/r/base/length.html)`(``mc_names``)``)``, nrow ``=`` ``n_draws``)`\
-`  ``draws`` ``<-`` `[`sweep`](https://rdrr.io/r/base/sweep.html)`(``z_draws`` `[`%*%`](https://rdrr.io/r/base/matmult.html)` ``mc_root``, ``2``, ``mc_mean``, ``"+"``)`\
-`  `[`colnames`](https://rdrr.io/r/base/colnames.html)`(``draws``)`` ``<-`` ``mc_names`\
-\
-`  ``## Phase proportions of analyzed person-days, per process.`\
-`  ``dat`` ``<-`` ``fit_phase``$``data`\
-`  ``phase_share`` ``<-`` `[`vapply`](https://rdrr.io/r/base/lapply.html)`(`\
-`    X ``=`` ``observed``,`\
-`    FUN ``=`` ``function``(``v``)`` ``{`\
-`      ``keep`` ``<-`` ``!`[`is.na`](https://rdrr.io/r/base/NA.html)`(``dat``[[``v``]``]``)`` ``&`` ``!`[`is.na`](https://rdrr.io/r/base/NA.html)`(``dat``$``PHASE``)`\
-`      `[`c`](https://rdrr.io/r/base/c.html)`(`\
-`        I ``=`` `[`mean`](https://rdrr.io/r/base/mean.html)`(``dat``$``PHASE``[``keep``]`` ``==`` ``"intervention"``)``,`\
-`        P ``=`` `[`mean`](https://rdrr.io/r/base/mean.html)`(``dat``$``PHASE``[``keep``]`` ``==`` ``"post"``)`\
-`      ``)`\
-`    ``}``,`\
-`    FUN.VALUE ``=`` `[`numeric`](https://rdrr.io/r/base/numeric.html)`(``2``)`\
-`  ``)`\
-\
-`  ``summarize_draws`` ``<-`` ``function``(``x``)`` ``{`\
-`    `[`c`](https://rdrr.io/r/base/c.html)`(`\
-`      estimate ``=`` ``NA_real_``,`\
-`      lower_95 ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``stats``::`[`quantile`](https://rdrr.io/r/stats/quantile.html)`(``x``, probs ``=`` ``(``1`` ``-`` ``level``)`` ``/`` ``2``, na.rm ``=`` ``TRUE``)``)``,`\
-`      upper_95 ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``stats``::`[`quantile`](https://rdrr.io/r/stats/quantile.html)`(``x``, probs ``=`` ``1`` ``-`` ``(``1`` ``-`` ``level``)`` ``/`` ``2``, na.rm ``=`` ``TRUE``)``)`\
-`    ``)`\
-`  ``}`\
-\
-`  ``point`` ``<-`` ``function``(``par``)`` ``{`\
-`    ``b`` ``<-`` ``build_matrix``(``beta_names``, ``par``)`\
-`    ``psi`` ``<-`` ``build_matrix``(``psi_names``, ``par``)`\
-`    ``ok`` ``<-`` `[`max`](https://rdrr.io/r/base/Extremes.html)`(`[`Mod`](https://rdrr.io/r/base/complex.html)`(`[`eigen`](https://rdrr.io/r/base/eigen.html)`(``b``, only.values ``=`` ``TRUE``)``$``values``)``)`` ``<`` ``1`` ``&&`` ``is_pd``(``psi``)`\
-`    ``if`` ``(``!``ok``)`` ``{`\
-`      `[`return`](https://rdrr.io/r/base/function.html)`(``NULL``)`\
-`    ``}`\
-`    ``sigma_z`` ``<-`` ``stationary_cov``(``b ``=`` ``b``, psi ``=`` ``psi``)`\
-`    ``sd_z`` ``<-`` `[`sqrt`](https://rdrr.io/r/base/MathFun.html)`(`[`diag`](https://rdrr.io/r/base/diag.html)`(``sigma_z``)``)`\
-`    ``irf`` ``<-`` `[`array`](https://rdrr.io/r/base/array.html)`(`\
-`      ``NA_real_``,`\
-`      dim ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``horizon`` ``+`` ``1L``, ``k``, ``k``)``,`\
-`      dimnames ``=`` `[`list`](https://rdrr.io/r/base/list.html)`(``h ``=`` ``0``:``horizon``, response ``=`` ``observed``, shock ``=`` ``observed``)`\
-`    ``)`\
-`    ``irf_unit`` ``<-`` ``irf`\
-`    ``power`` ``<-`` `[`diag`](https://rdrr.io/r/base/diag.html)`(``k``)`\
-`    ``for`` ``(``h`` ``in`` ``0``:``horizon``)`` ``{`\
-`      ``for`` ``(``j`` ``in`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(``k``)``)`` ``{`\
-`        ``irf``[``h`` ``+`` ``1L``, , ``j``]`` ``<-`` ``(``power`` `[`%*%`](https://rdrr.io/r/base/matmult.html)` ``(`[`sqrt`](https://rdrr.io/r/base/MathFun.html)`(``psi``[``j``, ``j``]``)`` ``*`` `[`diag`](https://rdrr.io/r/base/diag.html)`(``k``)``[``, ``j``]``)``)`\
-`        ``irf_unit``[``h`` ``+`` ``1L``, , ``j``]`` ``<-`` ``power`` `[`%*%`](https://rdrr.io/r/base/matmult.html)` `[`diag`](https://rdrr.io/r/base/diag.html)`(``k``)``[``, ``j``]`\
-`      ``}`\
-`      ``power`` ``<-`` ``b`` `[`%*%`](https://rdrr.io/r/base/matmult.html)` ``power`\
-`    ``}`\
-`    ``cumulative_7`` ``<-`` `[`apply`](https://rdrr.io/r/base/apply.html)`(``irf_unit``[``2``:``8``, , , drop ``=`` ``FALSE``]``, `[`c`](https://rdrr.io/r/base/c.html)`(``2``, ``3``)``, ``sum``)`\
-`    ``spectral_radius`` ``<-`` `[`max`](https://rdrr.io/r/base/Extremes.html)`(`[`Mod`](https://rdrr.io/r/base/complex.html)`(`[`eigen`](https://rdrr.io/r/base/eigen.html)`(``b``, only.values ``=`` ``TRUE``)``$``values``)``)`\
-`    ``std_cr`` ``<-`` ``b`` ``*`` `[`outer`](https://rdrr.io/r/base/outer.html)`(``1`` ``/`` ``sd_z``, ``sd_z``)`\
-`    ``half_life`` ``<-`` `[`log`](https://rdrr.io/r/base/Log.html)`(``0.5``)`` ``/`` `[`log`](https://rdrr.io/r/base/Log.html)`(`[`abs`](https://rdrr.io/r/base/MathFun.html)`(`[`diag`](https://rdrr.io/r/base/diag.html)`(``b``)``)``)`\
-`    ``half_life``[`[`diag`](https://rdrr.io/r/base/diag.html)`(``b``)`` ``<=`` ``0``]`` ``<-`` ``NA_real_`\
-`    ``vd`` ``<-`` `[`vapply`](https://rdrr.io/r/base/lapply.html)`(`\
-`      X ``=`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(``k``)``,`\
-`      FUN ``=`` ``function``(``j``)`` ``{`\
-`        ``d_i`` ``<-`` ``par``[[``delta_i_names``[``j``]``]``]`\
-`        ``d_p`` ``<-`` ``par``[[``delta_p_names``[``j``]``]``]`\
-`        ``p_i`` ``<-`` ``phase_share``[``"I"``, ``j``]`\
-`        ``p_p`` ``<-`` ``phase_share``[``"P"``, ``j``]`\
-`        ``between`` ``<-`` ``par``[[``tau_names``[``j``, ``j``]``]``]`\
-`        ``phase`` ``<-`` ``p_i`` ``*`` ``d_i``^``2`` ``+`` ``p_p`` ``*`` ``d_p``^``2`` ``-`` ``(``p_i`` ``*`` ``d_i`` ``+`` ``p_p`` ``*`` ``d_p``)``^``2`\
-`        ``daily`` ``<-`` ``sigma_z``[``j``, ``j``]`\
-`        `[`c`](https://rdrr.io/r/base/c.html)`(``between ``=`` ``between``, study_phase ``=`` ``phase``, daily ``=`` ``daily``)`\
-`      ``}``,`\
-`      FUN.VALUE ``=`` `[`numeric`](https://rdrr.io/r/base/numeric.html)`(``3``)`\
-`    ``)`\
-`    `[`colnames`](https://rdrr.io/r/base/colnames.html)`(``vd``)`` ``<-`` ``observed`\
-`    `[`list`](https://rdrr.io/r/base/list.html)`(`\
-`      irf ``=`` ``irf``, irf_unit ``=`` ``irf_unit``, cumulative_7 ``=`` ``cumulative_7``,`\
-`      spectral_radius ``=`` ``spectral_radius``, std_cr ``=`` ``std_cr``,`\
-`      half_life ``=`` ``half_life``, vd ``=`` ``vd``, sd_z ``=`` ``sd_z``, sigma_z ``=`` ``sigma_z`\
-`    ``)`\
-`  ``}`\
-\
-`  ``est_point`` ``<-`` ``point``(``par ``=`` ``coef_phase``)`\
-`  ``if`` ``(`[`is.null`](https://rdrr.io/r/base/NULL.html)`(``est_point``)``)`` ``{`\
-`    `[`stop`](https://rdrr.io/r/base/stop.html)`(``"The point estimate is unstable or Psi is not positive definite."``)`\
-`  ``}`\
-\
-`  ``draw_results`` ``<-`` `[`lapply`](https://rdrr.io/r/base/lapply.html)`(`\
-`    X ``=`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(``n_draws``)``,`\
-`    FUN ``=`` ``function``(``i``)`` ``{`\
-`      ``point``(``par ``=`` ``draws``[``i``, ``]``)`\
-`    ``}`\
-`  ``)`\
-`  ``n_ok`` ``<-`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``!`[`vapply`](https://rdrr.io/r/base/lapply.html)`(``X ``=`` ``draw_results``, FUN ``=`` ``is.null``, FUN.VALUE ``=`` `[`logical`](https://rdrr.io/r/base/logical.html)`(``1``)``)``)`\
-`  ``draw_results`` ``<-`` ``draw_results``[``!`[`vapply`](https://rdrr.io/r/base/lapply.html)`(``X ``=`` ``draw_results``, FUN ``=`` ``is.null``, FUN.VALUE ``=`` `[`logical`](https://rdrr.io/r/base/logical.html)`(``1``)``)``]`\
-\
-`  ``stack`` ``<-`` ``function``(``extract``)`` ``{`\
-`    `[`simplify2array`](https://rdrr.io/r/base/lapply.html)`(`[`lapply`](https://rdrr.io/r/base/lapply.html)`(``X ``=`` ``draw_results``, FUN ``=`` ``extract``)``)`\
-`  ``}`\
-`  ``band`` ``<-`` ``function``(``arr``, ``est``)`` ``{`\
-`    ``lo`` ``<-`` `[`apply`](https://rdrr.io/r/base/apply.html)`(``arr``, `[`seq_along`](https://rdrr.io/r/base/seq.html)`(`[`dim`](https://rdrr.io/r/base/dim.html)`(``arr``)``)``[``-`[`length`](https://rdrr.io/r/base/length.html)`(`[`dim`](https://rdrr.io/r/base/dim.html)`(``arr``)``)``]``, ``stats``::`[`quantile`](https://rdrr.io/r/stats/quantile.html)`,`\
-`      probs ``=`` ``(``1`` ``-`` ``level``)`` ``/`` ``2``, na.rm ``=`` ``TRUE`\
-`    ``)`\
-`    ``hi`` ``<-`` `[`apply`](https://rdrr.io/r/base/apply.html)`(``arr``, `[`seq_along`](https://rdrr.io/r/base/seq.html)`(`[`dim`](https://rdrr.io/r/base/dim.html)`(``arr``)``)``[``-`[`length`](https://rdrr.io/r/base/length.html)`(`[`dim`](https://rdrr.io/r/base/dim.html)`(``arr``)``)``]``, ``stats``::`[`quantile`](https://rdrr.io/r/stats/quantile.html)`,`\
-`      probs ``=`` ``1`` ``-`` ``(``1`` ``-`` ``level``)`` ``/`` ``2``, na.rm ``=`` ``TRUE`\
-`    ``)`\
-`    `[`list`](https://rdrr.io/r/base/list.html)`(``estimate ``=`` ``est``, lower_95 ``=`` ``lo``, upper_95 ``=`` ``hi``)`\
-`  ``}`\
-\
-`  ``irf_band`` ``<-`` ``band``(``arr ``=`` `[`stack`](https://rdrr.io/r/utils/stack.html)`(``function``(``x``)`` ``x``$``irf``)``, est ``=`` ``est_point``$``irf``)`\
-`  ``irf_unit_band`` ``<-`` ``band``(``arr ``=`` `[`stack`](https://rdrr.io/r/utils/stack.html)`(``function``(``x``)`` ``x``$``irf_unit``)``, est ``=`` ``est_point``$``irf_unit``)`\
-`  ``cumulative_7_band`` ``<-`` ``band``(``arr ``=`` `[`stack`](https://rdrr.io/r/utils/stack.html)`(``function``(``x``)`` ``x``$``cumulative_7``)``, est ``=`` ``est_point``$``cumulative_7``)`\
-`  ``rho_draws`` ``<-`` `[`vapply`](https://rdrr.io/r/base/lapply.html)`(``X ``=`` ``draw_results``, FUN ``=`` ``function``(``x``)`` ``x``$``spectral_radius``, FUN.VALUE ``=`` `[`numeric`](https://rdrr.io/r/base/numeric.html)`(``1``)``)`\
-`  ``spectral_radius_band`` ``<-`` `[`c`](https://rdrr.io/r/base/c.html)`(`\
-`    estimate ``=`` ``est_point``$``spectral_radius``,`\
-`    lower_95 ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``stats``::`[`quantile`](https://rdrr.io/r/stats/quantile.html)`(``rho_draws``, probs ``=`` ``(``1`` ``-`` ``level``)`` ``/`` ``2``)``)``,`\
-`    upper_95 ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``stats``::`[`quantile`](https://rdrr.io/r/stats/quantile.html)`(``rho_draws``, probs ``=`` ``1`` ``-`` ``(``1`` ``-`` ``level``)`` ``/`` ``2``)``)`\
-`  ``)`\
-`  ``std_cr_band`` ``<-`` ``band``(``arr ``=`` `[`stack`](https://rdrr.io/r/utils/stack.html)`(``function``(``x``)`` ``x``$``std_cr``)``, est ``=`` ``est_point``$``std_cr``)`\
-`  ``half_life_band`` ``<-`` ``band``(``arr ``=`` `[`stack`](https://rdrr.io/r/utils/stack.html)`(``function``(``x``)`` ``x``$``half_life``)``, est ``=`` ``est_point``$``half_life``)`\
-\
-`  ``## A4 shares: share = component / (between + study phase + daily).`\
-`  ``share`` ``<-`` ``function``(``vd``)`` ``{`\
-`    `[`sweep`](https://rdrr.io/r/base/sweep.html)`(``vd``, ``2``, `[`colSums`](https://rdrr.io/r/base/colSums.html)`(``vd``)``, ``"/"``)`\
-`  ``}`\
-`  ``share_draws`` ``<-`` `[`stack`](https://rdrr.io/r/utils/stack.html)`(``function``(``x``)`` ``share``(``x``$``vd``)``)`\
-`  ``share_band`` ``<-`` ``band``(``arr ``=`` ``share_draws``, est ``=`` ``share``(``est_point``$``vd``)``)`\
-`  ``variance_band`` ``<-`` ``band``(``arr ``=`` `[`stack`](https://rdrr.io/r/utils/stack.html)`(``function``(``x``)`` ``x``$``vd``)``, est ``=`` ``est_point``$``vd``)`\
-\
-`  ``## -- A6: exact p values and BH ----------------------------------------------`\
-`  ``cross_beta`` ``<-`` `[`setdiff`](https://rdrr.io/r/base/sets.html)`(`[`as.vector`](https://rdrr.io/r/base/vector.html)`(`[`t`](https://rdrr.io/r/base/t.html)`(``beta_names``)``)``, `[`diag`](https://rdrr.io/r/base/diag.html)`(``beta_names``)``)`\
-`  ``adjust_family`` ``<-`` ``function``(``par_names``, ``label``)`` ``{`\
-`    ``est`` ``<-`` ``coef_phase``[``par_names``]`\
-`    ``se`` ``<-`` `[`sqrt`](https://rdrr.io/r/base/MathFun.html)`(`[`diag`](https://rdrr.io/r/base/diag.html)`(``v_phase``[``par_names``, ``par_names``, drop ``=`` ``FALSE``]``)``)`\
-`    ``p`` ``<-`` ``2`` ``*`` ``stats``::`[`pnorm`](https://rdrr.io/r/stats/Normal.html)`(``-`[`abs`](https://rdrr.io/r/base/MathFun.html)`(``est`` ``/`` ``se``)``)`\
-`    `[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(`\
-`      family ``=`` ``label``,`\
-`      parameter ``=`` ``par_names``,`\
-`      estimate ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``est``)``,`\
-`      se ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``se``)``,`\
-`      lower_95 ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``est`` ``-`` ``z_crit`` ``*`` ``se``)``,`\
-`      upper_95 ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``est`` ``+`` ``z_crit`` ``*`` ``se``)``,`\
-`      z ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``est`` ``/`` ``se``)``,`\
-`      p_exact ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``p``)``,`\
-`      p_bh ``=`` ``stats``::`[`p.adjust`](https://rdrr.io/r/stats/p.adjust.html)`(``p ``=`` ``p``, method ``=`` ``"BH"``)``,`\
-`      stringsAsFactors ``=`` ``FALSE`\
-`    ``)`\
-`  ``}`\
-`  ``table_adjusted`` ``<-`` `[`rbind`](https://rdrr.io/r/base/cbind.html)`(`\
-`    ``adjust_family``(``par_names ``=`` ``cross_beta``, label ``=`` ``"CR paths (12)"``)``,`\
-`    ``adjust_family``(``par_names ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``delta_i_names``, ``delta_p_names``)``, label ``=`` ``"Phase shifts (8)"``)``,`\
-`    ``adjust_family``(``par_names ``=`` `[`diag`](https://rdrr.io/r/base/diag.html)`(``beta_names``)``, label ``=`` ``"AR paths (4)"``)`\
-`  ``)`\
-\
-`  ``## -- A1: static versus phase-specific -------------------------------------`\
-`  ``table_a1`` ``<-`` ``NULL`\
-`  ``table_b_side`` ``<-`` ``NULL`\
-`  ``if`` ``(``!`[`is.null`](https://rdrr.io/r/base/NULL.html)`(``fit_static``)``)`` ``{`\
-`    ``n_obs`` ``<-`` `[`sum`](https://rdrr.io/r/base/sum.html)`(`[`rowSums`](https://rdrr.io/r/base/colSums.html)`(``!`[`is.na`](https://rdrr.io/r/base/NA.html)`(`[`as.matrix`](https://rdrr.io/r/base/matrix.html)`(``fit_phase``$``data``[``observed``]``)``)``)`` ``>`` ``0L``)`\
-`    ``same_rows`` ``<-`` `[`identical`](https://rdrr.io/r/base/identical.html)`(`[`nrow`](https://rdrr.io/r/base/nrow.html)`(``fit_static``$``data``)``, `[`nrow`](https://rdrr.io/r/base/nrow.html)`(``fit_phase``$``data``)``)`\
-`    ``nll_s`` ``<-`` ``fit_static``$``final_neg_log_likelihood`\
-`    ``nll_p`` ``<-`` ``fit_phase``$``final_neg_log_likelihood`\
-`    ``k_s`` ``<-`` ``fit_static``$``number_free_parameters`\
-`    ``k_p`` ``<-`` ``fit_phase``$``number_free_parameters`\
-`    ``lrt`` ``<-`` ``2`` ``*`` ``(``nll_s`` ``-`` ``nll_p``)`\
-`    ``table_a1`` ``<-`` `[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(`\
-`      model ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``"static"``, ``"phase_specific"``)``,`\
-`      neg_log_likelihood ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``nll_s``, ``nll_p``)``,`\
-`      n_parameters ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``k_s``, ``k_p``)``,`\
-`      AIC ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``2`` ``*`` ``nll_s`` ``+`` ``2`` ``*`` ``k_s``, ``2`` ``*`` ``nll_p`` ``+`` ``2`` ``*`` ``k_p``)``,`\
-`      BIC ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``2`` ``*`` ``nll_s`` ``+`` ``k_s`` ``*`` `[`log`](https://rdrr.io/r/base/Log.html)`(``n_obs``)``, ``2`` ``*`` ``nll_p`` ``+`` ``k_p`` ``*`` `[`log`](https://rdrr.io/r/base/Log.html)`(``n_obs``)``)``,`\
-`      same_data_rows ``=`` ``same_rows``,`\
-`      lrt_chisq ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``NA_real_``, ``lrt``)``,`\
-`      lrt_df ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``NA_real_``, ``k_p`` ``-`` ``k_s``)``,`\
-`      lrt_p ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``NA_real_``, ``stats``::`[`pchisq`](https://rdrr.io/r/stats/Chisquare.html)`(``q ``=`` ``lrt``, df ``=`` ``k_p`` ``-`` ``k_s``, lower.tail ``=`` ``FALSE``)``)``,`\
-`      stringsAsFactors ``=`` ``FALSE`\
-`    ``)`\
-`    ``coef_s`` ``<-`` ``fit_static``$``coefficients`\
-`    ``v_s`` ``<-`` ``fit_static``$``parameter_diagnostics``$``vcov`\
-`    ``b_names`` ``<-`` `[`as.vector`](https://rdrr.io/r/base/vector.html)`(`[`t`](https://rdrr.io/r/base/t.html)`(``beta_names``)``)`\
-`    ``table_b_side`` ``<-`` `[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(`\
-`      parameter ``=`` ``b_names``,`\
-`      static ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``coef_s``[``b_names``]``)``,`\
-`      static_se ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(`[`sqrt`](https://rdrr.io/r/base/MathFun.html)`(`[`diag`](https://rdrr.io/r/base/diag.html)`(``v_s``[``b_names``, ``b_names``]``)``)``)``,`\
-`      phase_specific ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``coef_phase``[``b_names``]``)``,`\
-`      phase_se ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(`[`sqrt`](https://rdrr.io/r/base/MathFun.html)`(`[`diag`](https://rdrr.io/r/base/diag.html)`(``v_phase``[``b_names``, ``b_names``]``)``)``)``,`\
-`      stringsAsFactors ``=`` ``FALSE`\
-`    ``)`\
-`    ``table_b_side``$``difference`` ``<-`` ``table_b_side``$``static`` ``-`` ``table_b_side``$``phase_specific`\
-`    ``table_a1_spectral`` ``<-`` `[`c`](https://rdrr.io/r/base/c.html)`(`\
-`      static ``=`` ``fit_static``$``spectral_radius_B``,`\
-`      phase_specific ``=`` ``fit_phase``$``spectral_radius_B`\
-`    ``)`\
-`  ``}`` ``else`` ``{`\
-`    ``table_a1_spectral`` ``<-`` ``NULL`\
-`  ``}`\
-\
-`  ``results`` ``<-`` `[`list`](https://rdrr.io/r/base/list.html)`(`\
-`    created ``=`` `[`Sys.time`](https://rdrr.io/r/base/Sys.time.html)`(``)``,`\
-`    settings ``=`` `[`list`](https://rdrr.io/r/base/list.html)`(`\
-`      n_draws ``=`` ``n_draws``, n_draws_used ``=`` ``n_ok``, seed ``=`` ``seed``,`\
-`      horizon ``=`` ``horizon``, level ``=`` ``level`\
-`    ``)``,`\
-`    observed ``=`` ``observed``,`\
-`    A1_model_comparison ``=`` ``table_a1``,`\
-`    A1_spectral_radius ``=`` ``table_a1_spectral``,`\
-`    A1_B_side_by_side ``=`` ``table_b_side``,`\
-`    A2_covariances ``=`` ``table_covariances``,`\
-`    A2_correlations ``=`` ``table_correlations``,`\
-`    A3_impulse_response ``=`` ``irf_band``,`\
-`    A3_impulse_response_unit ``=`` ``irf_unit_band``,`\
-`    A3_cumulative_7day_unit ``=`` ``cumulative_7_band``,`\
-`    A3_spectral_radius ``=`` ``spectral_radius_band``,`\
-`    A3_standardized_cr ``=`` ``std_cr_band``,`\
-`    A3_half_life ``=`` ``half_life_band``,`\
-`    A4_variance_components ``=`` ``variance_band``,`\
-`    A4_variance_shares ``=`` ``share_band``,`\
-`    A6_adjusted_p ``=`` ``table_adjusted`\
-`  ``)`\
-\
-`  ``output`` ``<-`` ``set_point_save_derived``(``results ``=`` ``results``, root ``=`` ``root``)`\
-`  `[`message`](https://rdrr.io/r/base/message.html)`(``"Saved: "``, ``output``, ``" ("``, ``n_ok``, ``" of "``, ``n_draws``, ``" Monte Carlo draws usable)"``)`\
-\
-`  `[`print`](https://rdrr.io/r/base/print.html)`(``table_a1``)`\
-`  `[`print`](https://rdrr.io/r/base/print.html)`(``table_adjusted``, digits ``=`` ``3``)`\
-`  `[`print`](https://rdrr.io/r/base/print.html)`(``share_band``$``estimate``, digits ``=`` ``3``)`\
-\
-`  `[`invisible`](https://rdrr.io/r/base/invisible.html)`(``results``)`\
-`}`\
-\
-`data_analysis_revision_derived``(``)`\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_revision_derived``)`
-
-## Impulse-Response Figure
-
-`.setup/data-analysis/data-analysis-007-impulse-response-figure.R`
-
-Draws the response over the following days to a deviation of one scale
-point in the predictor, with 95% Monte Carlo bands, from the output of
-the derived-quantities script.
-
-\
-`# Impulse-response figure for the EMO-2026-2640 revision (Reviewer 2, point 9).`\
-`# Reads the Monte Carlo bands written by data-analysis-006 and draws the`\
-`# next-day-onward response of the focal pairs to a one-unit deviation (one`\
-`# response category or scale point) in the predictor, with 95% Monte Carlo bands.`\
-`data_analysis_impulse_response_figure`` ``<-`` ``function``(``horizon`` ``=`` ``10L``)`` ``{`\
-`  ``root`` ``<-`` ``rprojroot``::`[`is_rstudio_project`](https://rprojroot.r-lib.org/reference/criteria.html)\
-`  `[`source`](https://rdrr.io/r/base/source.html)`(``root``$``find_file``(``".setup"``, ``"data-analysis"``, ``"data-analysis-results-io.R"``)``)`\
-`  ``results`` ``<-`` ``set_point_read_derived``(``root ``=`` ``root``)`\
-`  ``unit`` ``<-`` ``results``$``A3_impulse_response_unit`\
-`  ``if`` ``(`[`is.null`](https://rdrr.io/r/base/NULL.html)`(``unit``)``)`` ``{`\
-`    `[`message`](https://rdrr.io/r/base/message.html)`(``"Skipped: no derived results (script 006)."``)`\
-`    `[`return`](https://rdrr.io/r/base/function.html)`(`[`invisible`](https://rdrr.io/r/base/invisible.html)`(``NULL``)``)`\
-`  ``}`\
-`  ``panels`` ``<-`` `[`list`](https://rdrr.io/r/base/list.html)`(`\
-`    `[`list`](https://rdrr.io/r/base/list.html)`(`\
-`      response ``=`` ``"PE10"``, shock ``=`` ``"DAILYMED_INF"``,`\
-`      title ``=`` ``"(a) Practice to positive emotions"``, ylab ``=`` ``"Positive emotions"`\
-`    ``)``,`\
-`    `[`list`](https://rdrr.io/r/base/list.html)`(`\
-`      response ``=`` ``"NE10"``, shock ``=`` ``"DAILYMED_INF"``,`\
-`      title ``=`` ``"(b) Practice to negative emotions"``, ylab ``=`` ``"Negative emotions"`\
-`    ``)``,`\
-`    `[`list`](https://rdrr.io/r/base/list.html)`(`\
-`      response ``=`` ``"DAILYMED_INF"``, shock ``=`` ``"PE10"``,`\
-`      title ``=`` ``"(c) Positive emotions to practice"``, ylab ``=`` ``"Informal practice"`\
-`    ``)``,`\
-`    `[`list`](https://rdrr.io/r/base/list.html)`(`\
-`      response ``=`` ``"PE10"``, shock ``=`` ``"NE10"``,`\
-`      title ``=`` ``"(d) Negative emotions to positive emotions"``, ylab ``=`` ``"Positive emotions"`\
-`    ``)``,`\
-`    `[`list`](https://rdrr.io/r/base/list.html)`(`\
-`      response ``=`` ``"DAILYINT"``, shock ``=`` ``"NE10"``,`\
-`      title ``=`` ``"(e) Negative emotions to social integration"``, ylab ``=`` ``"Social integration"`\
-`    ``)`\
-`  ``)`\
-`  ``output`` ``<-`` ``root``$``find_file``(``".setup"``, ``"latex"``, ``"figures"``, ``"pdf"``)`\
-`  ``grDevices``::`[`pdf`](https://rdrr.io/r/grDevices/pdf.html)`(`\
-`    file ``=`` `[`file.path`](https://rdrr.io/r/base/file.path.html)`(``output``, ``"emotion-impulse-response.pdf"``)``,`\
-`    width ``=`` ``7.5``,`\
-`    height ``=`` ``4.6`\
-`  ``)`\
-`  ``graphics``::`[`par`](https://rdrr.io/r/graphics/par.html)`(``mfrow ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``2``, ``3``)``, mar ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``3.6``, ``5.0``, ``2.6``, ``0.8``)``, mgp ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``2.3``, ``0.7``, ``0``)``)`\
-`  ``days`` ``<-`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(``horizon``)`\
-`  ``for`` ``(``panel`` ``in`` ``panels``)`` ``{`\
-`    ``est`` ``<-`` ``unit``$``estimate``[``days`` ``+`` ``1L``, ``panel``$``response``, ``panel``$``shock``]`\
-`    ``lo`` ``<-`` ``unit``$``lower_95``[``days`` ``+`` ``1L``, ``panel``$``response``, ``panel``$``shock``]`\
-`    ``hi`` ``<-`` ``unit``$``upper_95``[``days`` ``+`` ``1L``, ``panel``$``response``, ``panel``$``shock``]`\
-`    ``graphics``::`[`plot`](https://rdrr.io/r/graphics/plot.default.html)`(`\
-`      x ``=`` ``days``, y ``=`` ``est``, type ``=`` ``"n"``, ylim ``=`` `[`range`](https://rdrr.io/r/base/range.html)`(`[`c`](https://rdrr.io/r/base/c.html)`(``lo``, ``hi``, ``0``)``)``,`\
-`      xlab ``=`` ``"Days after the deviation"``, ylab ``=`` ``"Response (outcome units)"``,`\
-`      main ``=`` ``panel``$``title``, cex.main ``=`` ``0.75``, las ``=`` ``1`\
-`    ``)`\
-`    ``graphics``::`[`polygon`](https://rdrr.io/r/graphics/polygon.html)`(`\
-`      x ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``days``, `[`rev`](https://rdrr.io/r/base/rev.html)`(``days``)``)``, y ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``lo``, `[`rev`](https://rdrr.io/r/base/rev.html)`(``hi``)``)``,`\
-`      col ``=`` ``grDevices``::`[`grey`](https://rdrr.io/r/grDevices/gray.html)`(``0.85``)``, border ``=`` ``NA`\
-`    ``)`\
-`    ``graphics``::`[`abline`](https://rdrr.io/r/graphics/abline.html)`(``h ``=`` ``0``, lty ``=`` ``2``, col ``=`` ``"grey40"``)`\
-`    ``graphics``::`[`lines`](https://rdrr.io/r/graphics/lines.html)`(``x ``=`` ``days``, y ``=`` ``est``, lwd ``=`` ``2``)`\
-`  ``}`\
-`  ``graphics``::`[`plot.new`](https://rdrr.io/r/graphics/frame.html)`(``)`\
-`  ``graphics``::`[`text`](https://rdrr.io/r/graphics/text.html)`(`\
-`    x ``=`` ``0.5``, y ``=`` ``0.5``, cex ``=`` ``0.8``,`\
-`    labels ``=`` `[`paste`](https://rdrr.io/r/base/paste.html)`(`\
-`      ``"Lines: estimated response to a one-unit\ndeviation at day 0 in the predictor."``,`\
-`      ``"Gray bands: 95% Monte Carlo\nintervals (10,000 draws)."``,`\
-`      sep ``=`` ``"\n"`\
-`    ``)`\
-`  ``)`\
-`  ``grDevices``::`[`dev.off`](https://rdrr.io/r/grDevices/dev.html)`(``)`\
-`  `[`invisible`](https://rdrr.io/r/base/invisible.html)`(``NULL``)`\
-`}`\
-`data_analysis_impulse_response_figure``(``)`\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_impulse_response_figure``)`
-
-## Supplemental Tables
-
-`.setup/data-analysis/data-analysis-008-supplement-tables.R`
-
-Writes the tables of the supplement as a LaTeX fragment from the derived
-quantities.
-
-\
-`# LaTeX table fragments for the supplement of the EMO-2026-2640 revision.`\
-`# Reads the derived quantities (script 006; skips without them) and writes`\
-`# .setup/data-analysis/results/derived/supplement-tables.tex,`\
-`# a fragment outside .setup/latex/ (make latex compiles every .tex there).`\
-`data_analysis_supplement_tables`` ``<-`` ``function``(``)`` ``{`\
-`  ``root`` ``<-`` ``rprojroot``::`[`is_rstudio_project`](https://rprojroot.r-lib.org/reference/criteria.html)\
-`  `[`source`](https://rdrr.io/r/base/source.html)`(``root``$``find_file``(``".setup"``, ``"data-analysis"``, ``"data-analysis-results-io.R"``)``)`\
-`  ``r`` ``<-`` ``set_point_read_derived``(``root ``=`` ``root``)`\
-`  ``if`` ``(`[`is.null`](https://rdrr.io/r/base/NULL.html)`(``r``$``A6_adjusted_p``)``)`` ``{`\
-`    `[`message`](https://rdrr.io/r/base/message.html)`(``"Skipped: no derived results (script 006)."``)`\
-`    `[`return`](https://rdrr.io/r/base/function.html)`(`[`invisible`](https://rdrr.io/r/base/invisible.html)`(``NULL``)``)`\
-`  ``}`\
-`  ``labels`` ``<-`` `[`c`](https://rdrr.io/r/base/c.html)`(``PE10 ``=`` ``"PE"``, NE10 ``=`` ``"NE"``, DAILYMED_INF ``=`` ``"IMP"``, DAILYINT ``=`` ``"SI"``)`\
-`  ``f3`` ``<-`` ``function``(``x``)`` ``{`\
-`    ``out`` ``<-`` `[`sprintf`](https://rdrr.io/r/base/sprintf.html)`(``"%.3f"``, ``x``)`\
-`    ``out`` ``<-`` `[`sub`](https://rdrr.io/r/base/grep.html)`(``"^(-?)0\\."``, ``"\\1."``, ``out``)`\
-`    `[`sub`](https://rdrr.io/r/base/grep.html)`(``"^-"``, ``"$-$"``, ``out``)`\
-`  ``}`\
-`  ``s3`` ``<-`` ``function``(``x``)`` ``{`\
-`    `[`sub`](https://rdrr.io/r/base/grep.html)`(``"^0\\."``, ``"."``, `[`sprintf`](https://rdrr.io/r/base/sprintf.html)`(``"%.3f"``, ``x``)``)`\
-`  ``}`\
-`  ``f2`` ``<-`` ``function``(``x``)`` ``{`\
-`    `[`sub`](https://rdrr.io/r/base/grep.html)`(``"^-"``, ``"$-$"``, `[`sprintf`](https://rdrr.io/r/base/sprintf.html)`(``"%.2f"``, ``x``)``)`\
-`  ``}`\
-`  ``f1`` ``<-`` ``function``(``x``)`` ``{`\
-`    `[`sprintf`](https://rdrr.io/r/base/sprintf.html)`(``"%.1f"``, ``x``)`\
-`  ``}`\
-`  ``fp`` ``<-`` ``function``(``p``)`` ``{`\
-`    `[`vapply`](https://rdrr.io/r/base/lapply.html)`(`\
-`      X ``=`` ``p``,`\
-`      FUN ``=`` ``function``(``x``)`` ``{`\
-`        ``if`` ``(``x`` ``<`` ``1e-300``)`` ``{`\
-`          ``"$< 10^{-300}$"`\
-`        ``}`` ``else`` ``if`` ``(``x`` ``>=`` ``.001``)`` ``{`\
-`          `[`sub`](https://rdrr.io/r/base/grep.html)`(``"^0"``, ``""``, `[`sprintf`](https://rdrr.io/r/base/sprintf.html)`(``"%.3f"``, ``x``)``)`\
-`        ``}`` ``else`` ``{`\
-`          ``e`` ``<-`` `[`floor`](https://rdrr.io/r/base/Round.html)`(`[`log10`](https://rdrr.io/r/base/Log.html)`(``x``)``)`\
-`          `[`sprintf`](https://rdrr.io/r/base/sprintf.html)`(``"$%.1f \\times 10^{%d}$"``, ``x`` ``/`` ``10``^``e``, `[`as.integer`](https://rdrr.io/r/base/integer.html)`(``e``)``)`\
-`        ``}`\
-`      ``}``,`\
-`      FUN.VALUE ``=`` `[`character`](https://rdrr.io/r/base/character.html)`(``1``)`\
-`    ``)`\
-`  ``}`\
-`  ``ci`` ``<-`` ``function``(``lo``, ``hi``, ``fmt`` ``=`` ``f3``)`` ``{`\
-`    `[`paste0`](https://rdrr.io/r/base/paste.html)`(``"["``, ``fmt``(``lo``)``, ``", "``, ``fmt``(``hi``)``, ``"]"``)`\
-`  ``}`\
-`  ``out`` ``<-`` `[`character`](https://rdrr.io/r/base/character.html)`(``0``)`\
-`  ``add`` ``<-`` ``function``(``...``)`` ``{`\
-`    ``out`` ``<<-`` `[`c`](https://rdrr.io/r/base/c.html)`(``out``, `[`paste0`](https://rdrr.io/r/base/paste.html)`(``...``)``)`\
-`  ``}`\
-`  ``header`` ``<-`` ``function``(``label``, ``caption``, ``spec``, ``columns``, ``note``)`` ``{`\
-`    ``add``(``"\\begin{table}[htbp]"``)`\
-`    ``add``(``"\\centering"``)`\
-`    ``add``(``"\\caption{"``, ``caption``, ``"}"``)`\
-`    ``add``(``"\\label{"``, ``label``, ``"}"``)`\
-`    ``add``(``"\\begin{threeparttable}"``)`\
-`    ``add``(``"\\begin{tabular}{"``, ``spec``, ``"}"``)`\
-`    ``add``(``"\\toprule"``)`\
-`    ``add``(``columns``, ``" \\\\"``)`\
-`    ``add``(``"\\midrule"``)`\
-`    ``note_text`` ``<<-`` ``note`\
-`  ``}`\
-`  ``footer`` ``<-`` ``function``(``)`` ``{`\
-`    ``add``(``"\\bottomrule"``)`\
-`    ``add``(``"\\end{tabular}"``)`\
-`    ``add``(``"\\begin{tablenotes}[para,flushleft]"``)`\
-`    ``add``(``"\\item \\textit{Note.} "``, ``note_text``)`\
-`    ``add``(``"\\end{tablenotes}"``)`\
-`    ``add``(``"\\end{threeparttable}"``)`\
-`    ``add``(``"\\end{table}"``)`\
-`    ``add``(``""``)`\
-`  ``}`\
-\
-`  ``## S1: static versus study-phase`\
-`  ``a1`` ``<-`` ``r``$``A1_model_comparison`\
-`  ``# person-days behind the BIC of script 006: BIC = 2 * nll + k * log(n)`\
-`  ``n_obs`` ``<-`` `[`round`](https://rdrr.io/r/base/Round.html)`(`[`exp`](https://rdrr.io/r/base/Log.html)`(``(``a1``$``BIC``[``2``]`` ``-`` ``2`` ``*`` ``a1``$``neg_log_likelihood``[``2``]``)`` ``/`` ``a1``$``n_parameters``[``2``]``)``)`\
-`  ``lrt_p`` ``<-`` ``if`` ``(``a1``$``lrt_p``[``2``]`` ``<`` ``.001``)`` ``"$<.001$"`` ``else`` `[`paste0`](https://rdrr.io/r/base/paste.html)`(``"$"``, ``s3``(``a1``$``lrt_p``[``2``]``)``, ``"$"``)`\
-`  ``header``(`\
-`    ``"tab:manEmotionMultipleTimescales-s-comparison"``, ``"Static Versus Study-Phase Set-Point Model"``, ``"lrrrrr"``,`\
-`    `[`paste0`](https://rdrr.io/r/base/paste.html)`(``"Model & Parameters & $-\\log L$ & AIC & BIC & $\\chi^2("``, ``a1``$``lrt_df``[``2``]``, ``")$, $p$"``)``,`\
-`    `[`paste0`](https://rdrr.io/r/base/paste.html)`(`\
-`      ``"BIC uses the "``, `[`format`](https://rdrr.io/r/base/format.html)`(``n_obs``, big.mark ``=`` ``","``)``,`\
-`      ``" person-days with at least one observed variable. The static model constrains all study-phase shifts to zero. Spectral radius of $\\boldsymbol{B}$: "``,`\
-`      ``f3``(``r``$``A1_spectral_radius``[``"static"``]``)``, ``" (static), "``, ``f3``(``r``$``A1_spectral_radius``[``"phase_specific"``]``)``, ``" (study phase)."`\
-`    ``)`\
-`  ``)`\
-`  ``add``(`\
-`    ``"Static & "``, ``a1``$``n_parameters``[``1``]``, ``" & "``, `[`format`](https://rdrr.io/r/base/format.html)`(`[`round`](https://rdrr.io/r/base/Round.html)`(``a1``$``neg_log_likelihood``[``1``]``, ``1``)``, big.mark ``=`` ``","``)``, ``" & "``,`\
-`    `[`format`](https://rdrr.io/r/base/format.html)`(`[`round`](https://rdrr.io/r/base/Round.html)`(``a1``$``AIC``[``1``]``)``, big.mark ``=`` ``","``)``, ``" & "``, `[`format`](https://rdrr.io/r/base/format.html)`(`[`round`](https://rdrr.io/r/base/Round.html)`(``a1``$``BIC``[``1``]``)``, big.mark ``=`` ``","``)``, ``" & \\\\"`\
-`  ``)`\
-`  ``add``(`\
-`    ``"Study phase & "``, ``a1``$``n_parameters``[``2``]``, ``" & "``, `[`format`](https://rdrr.io/r/base/format.html)`(`[`round`](https://rdrr.io/r/base/Round.html)`(``a1``$``neg_log_likelihood``[``2``]``, ``1``)``, big.mark ``=`` ``","``)``, ``" & "``,`\
-`    `[`format`](https://rdrr.io/r/base/format.html)`(`[`round`](https://rdrr.io/r/base/Round.html)`(``a1``$``AIC``[``2``]``)``, big.mark ``=`` ``","``)``, ``" & "``, `[`format`](https://rdrr.io/r/base/format.html)`(`[`round`](https://rdrr.io/r/base/Round.html)`(``a1``$``BIC``[``2``]``)``, big.mark ``=`` ``","``)``,`\
-`    ``" & "``, `[`format`](https://rdrr.io/r/base/format.html)`(`[`round`](https://rdrr.io/r/base/Round.html)`(``a1``$``lrt_chisq``[``2``]``, ``1``)``, big.mark ``=`` ``","``)``, ``", "``, ``lrt_p``, ``" \\\\"`\
-`  ``)`\
-`  ``footer``(``)`\
-\
-`  ``## S2: B side by side`\
-`  ``b`` ``<-`` ``r``$``A1_B_side_by_side`\
-`  ``header``(`\
-`    ``"tab:manEmotionMultipleTimescales-s-b-side"``, ``"Autoregressive and Cross-Regressive Coefficients Under the Static and Study-Phase Models"``,`\
-`    ``"lrrr"``, ``"Coefficient (outcome $\\leftarrow$ predictor) & Static (\\textit{SE}) & Study phase (\\textit{SE}) & Difference"``,`\
-`    ``"PE = positive emotions; NE = negative emotions; IMP = informal meditation practice; SI = social integration. Difference = static minus study phase."`\
-`  ``)`\
-`  ``nm`` ``<-`` `[`c`](https://rdrr.io/r/base/c.html)`(``"PE"``, ``"NE"``, ``"IMP"``, ``"SI"``)`\
-`  ``for`` ``(``i`` ``in`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(`[`nrow`](https://rdrr.io/r/base/nrow.html)`(``b``)``)``)`` ``{`\
-`    ``idx`` ``<-`` `[`as.integer`](https://rdrr.io/r/base/integer.html)`(`[`strsplit`](https://rdrr.io/r/base/strsplit.html)`(`[`sub`](https://rdrr.io/r/base/grep.html)`(``"beta_"``, ``""``, ``b``$``parameter``[``i``]``)``, ``"_"``)``[[``1``]``]``)`\
-`    ``lab`` ``<-`` `[`paste0`](https://rdrr.io/r/base/paste.html)`(``nm``[``idx``[``1``]``]``, ``" $\\leftarrow$ "``, ``nm``[``idx``[``2``]``]``, ``if`` ``(``idx``[``1``]`` ``==`` ``idx``[``2``]``)`` ``" (AR)"`` ``else`` ``""``)`\
-`    ``add``(`\
-`      ``lab``, ``" & "``, ``f3``(``b``$``static``[``i``]``)``, ``" ("``, ``s3``(``b``$``static_se``[``i``]``)``, ``") & "``,`\
-`      ``f3``(``b``$``phase_specific``[``i``]``)``, ``" ("``, ``s3``(``b``$``phase_se``[``i``]``)``, ``") & "``, ``f3``(``b``$``difference``[``i``]``)``, ``" \\\\"`\
-`    ``)`\
-`  ``}`\
-`  ``footer``(``)`\
-\
-`  ``## S3: variance components and shares`\
-`  ``vc`` ``<-`` ``r``$``A4_variance_components``$``estimate`\
-`  ``sh`` ``<-`` ``r``$``A4_variance_shares`\
-`  ``header``(`\
-`    ``"tab:manEmotionMultipleTimescales-s-variance"``, ``"Variance by Timescale"``, ``"llrrr"``,`\
-`    ``"Process & Component & Variance & Share (\\%) & 95\\% CI"``,`\
-`    ``"Between person = variance of the random set points; study phase = variance of the study-phase set point over observed person-days; daily = stationary variance of the daily deviations. The fixed measurement-error variance (.0001) is excluded. Intervals are Monte Carlo percentile intervals (10,000 draws)."`\
-`  ``)`\
-`  ``comp`` ``<-`` `[`c`](https://rdrr.io/r/base/c.html)`(``between ``=`` ``"Between person"``, study_phase ``=`` ``"Study phase"``, daily ``=`` ``"Daily"``)`\
-`  ``for`` ``(``v`` ``in`` `[`names`](https://rdrr.io/r/base/names.html)`(``labels``)``)`` ``{`\
-`    ``for`` ``(``cn`` ``in`` `[`names`](https://rdrr.io/r/base/names.html)`(``comp``)``)`` ``{`\
-`      ``add``(`\
-`        ``if`` ``(``cn`` ``==`` ``"between"``)`` ``labels``[[``v``]``]`` ``else`` ``""``, ``" & "``, ``comp``[[``cn``]``]``, ``" & "``, ``f3``(``vc``[``cn``, ``v``]``)``, ``" & "``,`\
-`        ``f1``(``100`` ``*`` ``sh``$``estimate``[``cn``, ``v``]``)``, ``" & "``, ``ci``(``100`` ``*`` ``sh``$``lower_95``[``cn``, ``v``]``, ``100`` ``*`` ``sh``$``upper_95``[``cn``, ``v``]``, ``f1``)``, ``" \\\\"`\
-`      ``)`\
-`    ``}`\
-`  ``}`\
-`  ``footer``(``)`\
-\
-`  ``## S4: Sigma_u and Psi`\
-`  ``cv`` ``<-`` ``r``$``A2_covariances`\
-`  ``cr`` ``<-`` ``r``$``A2_correlations`\
-`  ``header``(`\
-`    ``"tab:manEmotionMultipleTimescales-s-covariances"``, ``"Between-Person and Innovation Covariance Matrices"``, ``"llrrrr"``,`\
-`    ``"Matrix & Entry & Estimate & \\textit{SE} & 95\\% CI & Correlation [95\\% CI]"``,`\
-`    ``"$\\boldsymbol{\\Sigma}_{u}$ = covariance of the random pre-intervention set points; $\\boldsymbol{\\Psi}_{\\eta}$ = covariance of the daily innovations. Intervals for covariances are Wald intervals; intervals for correlations use the delta method with a Fisher $z$ transformation. PE = positive emotions; NE = negative emotions; IMP = informal meditation practice; SI = social integration."`\
-`  ``)`\
-`  ``for`` ``(``i`` ``in`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(`[`nrow`](https://rdrr.io/r/base/nrow.html)`(``cv``)``)``)`` ``{`\
-`    ``mat`` ``<-`` ``if`` ``(``cv``$``matrix``[``i``]`` ``==`` ``"Sigma_u"``)`` ``"$\\boldsymbol{\\Sigma}_{u}$"`` ``else`` ``"$\\boldsymbol{\\Psi}_{\\eta}$"`\
-`    ``entry`` ``<-`` ``if`` ``(``cv``$``row``[``i``]`` ``==`` ``cv``$``column``[``i``]``)`` `[`paste0`](https://rdrr.io/r/base/paste.html)`(``"Var("``, ``labels``[[``cv``$``row``[``i``]``]``]``, ``")"``)`` ``else`` `[`paste0`](https://rdrr.io/r/base/paste.html)`(``"Cov("``, ``labels``[[``cv``$``row``[``i``]``]``]``, ``", "``, ``labels``[[``cv``$``column``[``i``]``]``]``, ``")"``)`\
-`    ``k`` ``<-`` `[`which`](https://rdrr.io/r/base/which.html)`(``cr``$``matrix`` ``==`` ``cv``$``matrix``[``i``]`` ``&`` ``cr``$``row`` ``==`` ``cv``$``row``[``i``]`` ``&`` ``cr``$``column`` ``==`` ``cv``$``column``[``i``]``)`\
-`    ``corr`` ``<-`` ``if`` ``(`[`length`](https://rdrr.io/r/base/length.html)`(``k``)`` ``==`` ``1L``)`` `[`paste0`](https://rdrr.io/r/base/paste.html)`(``f3``(``cr``$``estimate``[``k``]``)``, ``" "``, ``ci``(``cr``$``lower_95``[``k``]``, ``cr``$``upper_95``[``k``]``)``)`` ``else`` ``""`\
-`    ``add``(`\
-`      ``if`` ``(``cv``$``row``[``i``]`` ``==`` ``cv``$``column``[``i``]`` ``&&`` ``cv``$``row``[``i``]`` ``==`` ``"PE10"``)`` ``mat`` ``else`` ``""``, ``" & "``, ``entry``, ``" & "``, ``f3``(``cv``$``estimate``[``i``]``)``, ``" & "``,`\
-`      ``s3``(``cv``$``se``[``i``]``)``, ``" & "``, ``ci``(``cv``$``lower_95``[``i``]``, ``cv``$``upper_95``[``i``]``)``, ``" & "``, ``corr``, ``" \\\\"`\
-`    ``)`\
-`  ``}`\
-`  ``footer``(``)`\
-\
-`  ``## S5: adjusted p values`\
-`  ``ap`` ``<-`` ``r``$``A6_adjusted_p`\
-`  ``header``(`\
-`    ``"tab:manEmotionMultipleTimescales-s-adjusted"``, ``"Wald $p$ Values With Benjamini--Hochberg Adjustment"``, ``"llrrrr"``,`\
-`    ``"Family & Parameter & Estimate [95\\% CI] & $z$ & $p$ & BH"``,`\
-`    ``"Wald tests. The Benjamini--Hochberg (BH) adjustment is applied within each family. Parameter labels: AR/CR coefficients are outcome $\\leftarrow$ predictor; $\\delta_{jI}$ and $\\delta_{jP}$ are the intervention-minus-pre-intervention and post-minus-pre-intervention shifts for process $j$. PE = 1, NE = 2, IMP = 3, SI = 4."`\
-`  ``)`\
-`  ``prev`` ``<-`` ``""`\
-`  ``for`` ``(``i`` ``in`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(`[`nrow`](https://rdrr.io/r/base/nrow.html)`(``ap``)``)``)`` ``{`\
-`    ``p`` ``<-`` ``ap``$``parameter``[``i``]`\
-`    ``lab`` ``<-`` ``if`` ``(`[`grepl`](https://rdrr.io/r/base/grep.html)`(``"^beta_"``, ``p``)``)`` ``{`\
-`      ``idx`` ``<-`` `[`as.integer`](https://rdrr.io/r/base/integer.html)`(`[`strsplit`](https://rdrr.io/r/base/strsplit.html)`(`[`sub`](https://rdrr.io/r/base/grep.html)`(``"beta_"``, ``""``, ``p``)``, ``"_"``)``[[``1``]``]``)`\
-`      `[`paste0`](https://rdrr.io/r/base/paste.html)`(``nm``[``idx``[``1``]``]``, ``" $\\leftarrow$ "``, ``nm``[``idx``[``2``]``]``)`\
-`    ``}`` ``else`` ``{`\
-`      ``pp`` ``<-`` `[`strsplit`](https://rdrr.io/r/base/strsplit.html)`(`[`sub`](https://rdrr.io/r/base/grep.html)`(``"delta_"``, ``""``, ``p``)``, ``"_"``)``[[``1``]``]`\
-`      `[`paste0`](https://rdrr.io/r/base/paste.html)`(``"$\\delta_{"``, ``nm``[`[`as.integer`](https://rdrr.io/r/base/integer.html)`(``pp``[``1``]``)``]``, ``","``, ``pp``[``2``]``, ``"}$"``)`\
-`    ``}`\
-`    ``add``(`\
-`      ``if`` ``(``ap``$``family``[``i``]`` ``!=`` ``prev``)`` `[`sub`](https://rdrr.io/r/base/grep.html)`(``"^Phase shifts"``, ``"Study-phase shifts"``, ``ap``$``family``[``i``]``)`` ``else`` ``""``, ``" & "``, ``lab``, ``" & "``, ``f3``(``ap``$``estimate``[``i``]``)``, ``" "``,`\
-`      ``ci``(``ap``$``lower_95``[``i``]``, ``ap``$``upper_95``[``i``]``)``, ``" & "``, ``f2``(``ap``$``z``[``i``]``)``, ``" & "``, ``fp``(``ap``$``p_exact``[``i``]``)``, ``" & "``,`\
-`      ``fp``(``ap``$``p_bh``[``i``]``)``, ``" \\\\"`\
-`    ``)`\
-`    ``prev`` ``<-`` ``ap``$``family``[``i``]`\
-`  ``}`\
-`  ``footer``(``)`\
-\
-`  `[`writeLines`](https://rdrr.io/r/base/writeLines.html)`(`\
-`    text ``=`` ``out``,`\
-`    con ``=`` `[`file.path`](https://rdrr.io/r/base/file.path.html)`(`\
-`      ``root``$``find_file``(``".setup"``)``, ``"data-analysis"``, ``"results"``, ``"derived"``,`\
-`      ``"supplement-tables.tex"`\
-`    ``)`\
-`  ``)`\
-`  `[`invisible`](https://rdrr.io/r/base/invisible.html)`(``out``)`\
-`}`\
-`data_analysis_supplement_tables``(``)`\
-[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_supplement_tables``)`
-
-## Shared Implementation
-
-`.setup/data-analysis/data-analysis-000-set-point-family-manuscript-aligned.R`
-
-Defines everything the fitting scripts call: data preparation, the two
-model specifications in `dynr`, estimation from five starting values,
-the Hessian and diagnostics, and the result files.
+Prepares the daily data for the analysis and defines the functions that
+the two model-fitting scripts call: the specification of the two models
+in `dynr`, estimation from five sets of starting values, the Hessian,
+and the diagnostics.
 
 \
 `## ---------------------------------------------------------------------------`\
@@ -2785,183 +1576,1152 @@ the Hessian and diagnostics, and the result files.
 `  ``data_analysis_set_points_var_4``(``slow_model ``=`` ``"phase"``, ``...``)`\
 `}`
 
-## Result Files
+## Static Set-Point Model
 
-`.setup/data-analysis/data-analysis-results-io.R`
-
-Defines the functions that write and read the small result files, one
-folder per model.
+Fits the model with set points that are constant over the study.
 
 \
-`## Modular storage for the set-point model results (EMO-2026-2640 revision).`\
-`## Spec: .setup/ai/specs/2026-11-13-modular-results.md`\
-`##`\
-`## Each model has a folder .setup/data-analysis/results/<tag>/ with small files by kind`\
-`## instead of one large list. The functions here write and read that layout.`\
+`data_analysis_static_set_points`` ``<-`` ``function``(``)`` ``{`\
+`  ``root`` ``<-`` ``rprojroot``::`[`is_rstudio_project`](https://rprojroot.r-lib.org/reference/criteria.html)\
 \
-`set_point_results_parts`` ``<-`` `[`list`](https://rdrr.io/r/base/list.html)`(`\
-`  meta ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(`\
-`    ``"model"``, ``"slow_model"``, ``"analysis_version"``, ``"state_parameterization"``,`\
-`    ``"set_point_equation"``, ``"deviation_equation"``,`\
-`    ``"equivalent_true_score_equation"``, ``"measurement_equation"``,`\
-`    ``"initial_condition_equation"``, ``"initial_deviation_variance"``,`\
-`    ``"measurement_error_variance"``, ``"no_set_point_process_noise"``,`\
-`    ``"optimization_strategy"``, ``"n_starts"``, ``"start_seed"``, ``"start_jitter"``,`\
-`    ``"multistart_jitter_scale"``, ``"replication_tolerance"``,`\
-`    ``"final_likelihood_tolerance"``, ``"expected_number_free_parameters"``,`\
-`    ``"observed"``, ``"latent"``, ``"z_names"``, ``"set_point_deviation_names"``,`\
-`    ``"beta_ar_start"``, ``"beta_cr_start"``, ``"process_var_start"``, ``"ar_lower_bound"``,`\
-`    ``"ar_upper_bound"``, ``"center_observed"``, ``"all_beta"``, ``"diagonal_beta"``,`\
-`    ``"cross_beta"``, ``"kappa_names"``, ``"exo_names"``, ``"exo_parameter_names"``,`\
-`    ``"dynamics_formula"``, ``"fast_cov_names"``, ``"random_intercept_cov_names"`\
-`  ``)``,`\
-`  estimates ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(`\
-`    ``"coefficients"``, ``"n_person_days_any_observed"``,`\
-`    ``"optimized_neg_log_likelihood"``, ``"final_neg_log_likelihood"``,`\
-`    ``"number_free_parameters"``, ``"AIC"``, ``"grand_means"``, ``"B_hat"``, ``"kappa_hat"``,`\
-`    ``"kappa_original_scale"``, ``"eigen_B"``, ``"spectral_radius_B"``, ``"stable_B"``,`\
-`    ``"fast_innovation_cov_hat"``, ``"random_intercept_cov_hat"``,`\
-`    ``"random_intercept_cor_hat"``, ``"phase_results"`\
-`  ``)``,`\
-`  inference ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(`\
-`    ``"parameter_diagnostics"``, ``"hessian_positive_definite"``,`\
-`    ``"hessian_minimum_eigenvalue"``, ``"hessian_condition_number"``,`\
-`    ``"hessian_source"``, ``"number_invalid_standard_errors"``,`\
-`    ``"invalid_standard_error_names"``, ``"number_parameters_at_bounds"``,`\
-`    ``"parameters_at_bounds"`\
-`  ``)``,`\
-`  multistart ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``"start_table"``, ``"replicated_optimum_count"``, ``"optimum_replicated"``)``,`\
-`  specification ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(`\
-`    ``"values_inistate"``, ``"params.inistate"``, ``"values.inicov"``, ``"params.inicov"``,`\
-`    ``"values_latent"``, ``"params.latent"``, ``"values_observed"``, ``"params.observed"``,`\
-`    ``"phase_means_start"``, ``"random_intercept_cov_start"`\
-`  ``)``,`\
-``   `participant-means`  ```=`` `[`c`](https://rdrr.io/r/base/c.html)`(``"participant_initial_means"``, ``"participant_wide_means"``)``,`\
-``   `analysis-data`  ```=`` ``"data"``,`\
-``   `dynr-model`  ```=`` ``"dynr_model"``,`\
-``   `fit-object`  ```=`` `[`c`](https://rdrr.io/r/base/c.html)`(``"fit"``, ``"optimization_fit"``)`\
-`)`\
+`  ``raw_data`` ``<-`` ``root``$``find_file``(`\
+`    ``".setup"``,`\
+`    ``"data-private"``,`\
+`    ``"daily.Rds"`\
+`  ``)`\
 \
-`set_point_results_dynr_parts`` ``<-`` `[`c`](https://rdrr.io/r/base/c.html)`(``"analysis-data"``, ``"dynr-model"``, ``"fit-object"``)`\
+`  ``if`` ``(``!`[`file.exists`](https://rdrr.io/r/base/files.html)`(``raw_data``)``)`` ``{`\
+`    `[`message`](https://rdrr.io/r/base/message.html)`(``"Raw data file does not exist: "``, ``raw_data``)`\
+`    `[`return`](https://rdrr.io/r/base/function.html)`(`[`invisible`](https://rdrr.io/r/base/invisible.html)`(``NULL``)``)`\
+`  ``}`\
 \
-`## Private parts hold participant-level data or objects that contain it; they are`\
-`## gitignored (see .setup/data-analysis/results/.gitignore) and not uploaded.`\
-`set_point_results_private_parts`` ``<-`` `[`c`](https://rdrr.io/r/base/c.html)`(``"analysis-data"``, ``"participant-means"``, ``"dynr-model"``, ``"fit-object"``)`\
+`  `[`source`](https://rdrr.io/r/base/source.html)`(`\
+`    ``root``$``find_file``(`\
+`      ``".setup"``,`\
+`      ``"data-analysis"``,`\
+`      ``"data-analysis-000-set-point-family-manuscript-aligned.R"`\
+`    ``)`\
+`  ``)`\
+`  ``data_analysis_static_set_points_var_4``(``)`\
 \
-`set_point_result_tag`` ``<-`` ``function``(``slow_model``)`` ``{`\
-`  ``slow_model`\
+`  ``# Clean up compilation files generated in the project root.`\
+`  ``project_root`` ``<-`` ``root``$``find_file``(``)`\
+\
+`  ``files_to_delete`` ``<-`` `[`list.files`](https://rdrr.io/r/base/list.files.html)`(`\
+`    path ``=`` ``project_root``,`\
+`    pattern ``=`` ``"\\.(c|s|so|o)$"``,`\
+`    full.names ``=`` ``TRUE``,`\
+`    recursive ``=`` ``FALSE``,`\
+`    ignore.case ``=`` ``TRUE`\
+`  ``)`\
+\
+`  ``if`` ``(`[`length`](https://rdrr.io/r/base/length.html)`(``files_to_delete``)`` ``>`` ``0L``)`` ``{`\
+`    `[`file.remove`](https://rdrr.io/r/base/files.html)`(``files_to_delete``)`\
+`  ``}`\
+\
+`  `[`invisible`](https://rdrr.io/r/base/invisible.html)`(``NULL``)`\
 `}`\
+`data_analysis_static_set_points``(``)`\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_static_set_points``)`\
 \
-`set_point_results_dir`` ``<-`` ``function``(``tag``, ``root`` ``=`` ``rprojroot``::`[`is_rstudio_project`](https://rprojroot.r-lib.org/reference/criteria.html)`)`` ``{`\
-`  `[`file.path`](https://rdrr.io/r/base/file.path.html)`(``root``$``find_file``(``".setup"``)``, ``"data-analysis"``, ``"results"``, ``tag``)`\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_daily``)`\
+\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_get_neg_log_likelihood``)`\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_make_positive_definite``)`\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_reconstruct_covariance``)`\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_extract_vcov``)`\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_extract_hessian``)`\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_get_internal_parameters``)`\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_parameter_diagnostics``)`\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_run_multistart``)`\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_linear_combination``)`\
+\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_set_points_var_4``)`\
+\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_static_set_points_var_4``)`\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_phase_specific_set_points_var_4``)`
+
+## Study-Phase Set-Point Model
+
+Fits the model the manuscript reports: set points that differ across the
+pre-intervention, intervention, and post-intervention study phases. In
+the code, “phase-specific” is the study-phase model.
+
+\
+`data_analysis_phase_specific_set_points`` ``<-`` ``function``(``)`` ``{`\
+`  ``root`` ``<-`` ``rprojroot``::`[`is_rstudio_project`](https://rprojroot.r-lib.org/reference/criteria.html)\
+\
+`  ``raw_data`` ``<-`` ``root``$``find_file``(`\
+`    ``".setup"``,`\
+`    ``"data-private"``,`\
+`    ``"daily.Rds"`\
+`  ``)`\
+\
+`  ``if`` ``(``!`[`file.exists`](https://rdrr.io/r/base/files.html)`(``raw_data``)``)`` ``{`\
+`    `[`message`](https://rdrr.io/r/base/message.html)`(``"Raw data file does not exist: "``, ``raw_data``)`\
+`    `[`return`](https://rdrr.io/r/base/function.html)`(`[`invisible`](https://rdrr.io/r/base/invisible.html)`(``NULL``)``)`\
+`  ``}`\
+\
+`  `[`source`](https://rdrr.io/r/base/source.html)`(`\
+`    ``root``$``find_file``(`\
+`      ``".setup"``,`\
+`      ``"data-analysis"``,`\
+`      ``"data-analysis-000-set-point-family-manuscript-aligned.R"`\
+`    ``)`\
+`  ``)`\
+`  ``data_analysis_phase_specific_set_points_var_4``(``)`\
+\
+`  ``# Clean up compilation files generated in the project root.`\
+`  ``project_root`` ``<-`` ``root``$``find_file``(``)`\
+\
+`  ``files_to_delete`` ``<-`` `[`list.files`](https://rdrr.io/r/base/list.files.html)`(`\
+`    path ``=`` ``project_root``,`\
+`    pattern ``=`` ``"\\.(c|s|so|o)$"``,`\
+`    full.names ``=`` ``TRUE``,`\
+`    recursive ``=`` ``FALSE``,`\
+`    ignore.case ``=`` ``TRUE`\
+`  ``)`\
+\
+`  ``if`` ``(`[`length`](https://rdrr.io/r/base/length.html)`(``files_to_delete``)`` ``>`` ``0L``)`` ``{`\
+`    `[`file.remove`](https://rdrr.io/r/base/files.html)`(``files_to_delete``)`\
+`  ``}`\
+\
+`  `[`invisible`](https://rdrr.io/r/base/invisible.html)`(``NULL``)`\
 `}`\
+`data_analysis_phase_specific_set_points``(``)`\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_phase_specific_set_points``)`\
 \
-`## Formulas and functions carry their enclosing environment, which can drag a`\
-`## whole fit into a saved file. Store them as text.`\
-`set_point_strip_environments`` ``<-`` ``function``(``x``)`` ``{`\
-`  ``if`` ``(`[`inherits`](https://rdrr.io/r/base/class.html)`(``x``, ``"formula"``)``)`` ``{`\
-`    `[`return`](https://rdrr.io/r/base/function.html)`(`[`paste`](https://rdrr.io/r/base/paste.html)`(`[`deparse`](https://rdrr.io/r/base/deparse.html)`(``x``)``, collapse ``=`` ``" "``)``)`\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_daily``)`\
+\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_get_neg_log_likelihood``)`\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_make_positive_definite``)`\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_reconstruct_covariance``)`\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_extract_vcov``)`\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_extract_hessian``)`\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_get_internal_parameters``)`\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_parameter_diagnostics``)`\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_run_multistart``)`\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``set_point_linear_combination``)`\
+\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_set_points_var_4``)`\
+\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_static_set_points_var_4``)`\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_phase_specific_set_points_var_4``)`
+
+## Schedule Descriptives
+
+Computes the lengths of the study phases from the study-phase coding of
+the analysis.
+
+\
+`# Revision descriptives for EMO-2026-2640 (light; no model fitting).`\
+`# Study-phase lengths implied by the phase coding used in the analysis scripts.`\
+`# Reads the restricted daily data; skips with a message without it.`\
+`data_analysis_schedule_descriptives`` ``<-`` ``function``(``)`` ``{`\
+`  ``root`` ``<-`` ``rprojroot``::`[`is_rstudio_project`](https://rprojroot.r-lib.org/reference/criteria.html)\
+`  ``raw_data`` ``<-`` ``root``$``find_file``(``".setup"``, ``"data-private"``, ``"daily.Rds"``)`\
+`  ``if`` ``(``!`[`file.exists`](https://rdrr.io/r/base/files.html)`(``raw_data``)``)`` ``{`\
+`    `[`message`](https://rdrr.io/r/base/message.html)`(``"Skipped: data file does not exist: "``, ``raw_data``)`\
+`    `[`return`](https://rdrr.io/r/base/function.html)`(`[`invisible`](https://rdrr.io/r/base/invisible.html)`(``NULL``)``)`\
 `  ``}`\
-`  ``if`` ``(`[`is.function`](https://rdrr.io/r/base/is.function.html)`(``x``)``)`` ``{`\
-`    `[`return`](https://rdrr.io/r/base/function.html)`(`[`paste`](https://rdrr.io/r/base/paste.html)`(`[`deparse`](https://rdrr.io/r/base/deparse.html)`(``x``)``, collapse ``=`` ``"\n"``)``)`\
-`  ``}`\
-`  ``if`` ``(`[`is.list`](https://rdrr.io/r/base/list.html)`(``x``)`` ``&&`` ``!`[`is.data.frame`](https://rdrr.io/r/base/as.data.frame.html)`(``x``)``)`` ``{`\
-`    `[`return`](https://rdrr.io/r/base/function.html)`(`[`lapply`](https://rdrr.io/r/base/lapply.html)`(``X ``=`` ``x``, FUN ``=`` ``set_point_strip_environments``)``)`\
-`  ``}`\
-`  ``x`\
+`  ``daily`` ``<-`` `[`readRDS`](https://rdrr.io/r/base/readRDS.html)`(``file ``=`` ``raw_data``)`\
+`  ``active`` ``<-`` ``!`[`is.na`](https://rdrr.io/r/base/NA.html)`(``daily``$``ACTIVE_WORK``)`` ``&`` ``daily``$``ACTIVE_WORK`` ``==`` ``1`\
+`  ``start`` ``<-`` `[`tapply`](https://rdrr.io/r/base/tapply.html)`(``X ``=`` ``daily``$``DAY_IN_STUDY``[``active``]``, INDEX ``=`` ``daily``$``PID``[``active``]``, FUN ``=`` ``min``)`\
+`  ``end`` ``<-`` `[`tapply`](https://rdrr.io/r/base/tapply.html)`(``X ``=`` ``daily``$``DAY_IN_STUDY``[``active``]``, INDEX ``=`` ``daily``$``PID``[``active``]``, FUN ``=`` ``max``)`\
+`  ``lengths`` ``<-`` `[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(``pre ``=`` ``start`` ``-`` ``1``, active ``=`` ``end`` ``-`` ``start`` ``+`` ``1``, post ``=`` ``77`` ``-`` ``end``)`\
+`  `[`print`](https://rdrr.io/r/base/print.html)`(`[`sapply`](https://rdrr.io/r/base/lapply.html)`(``X ``=`` ``lengths``, FUN ``=`` ``function``(``x``)`` ``{`\
+`    `[`c`](https://rdrr.io/r/base/c.html)`(`\
+`      median ``=`` ``stats``::`[`median`](https://rdrr.io/r/stats/median.html)`(``x``)``, q1 ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``stats``::`[`quantile`](https://rdrr.io/r/stats/quantile.html)`(``x``, ``.25``)``)``,`\
+`      q3 ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``stats``::`[`quantile`](https://rdrr.io/r/stats/quantile.html)`(``x``, ``.75``)``)``, min ``=`` `[`min`](https://rdrr.io/r/base/Extremes.html)`(``x``)``, max ``=`` `[`max`](https://rdrr.io/r/base/Extremes.html)`(``x``)`\
+`    ``)`\
+`  ``}``)``)`\
+`  `[`print`](https://rdrr.io/r/base/print.html)`(`[`table`](https://rdrr.io/r/base/table.html)`(``daily``$``BIWEEKLY``, useNA ``=`` ``"ifany"``)``)`\
+`  `[`print`](https://rdrr.io/r/base/print.html)`(`[`table`](https://rdrr.io/r/base/table.html)`(``daily``$``DAY_IN_STUDY``[``daily``$``BIWEEKLY`` ``==`` ``1``]``)``)`\
+`  `[`invisible`](https://rdrr.io/r/base/invisible.html)`(``NULL``)`\
 `}`\
+`data_analysis_schedule_descriptives``(``)`\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_schedule_descriptives``)`
+
+## Schedule Checks
+
+Counts scheduled and observed person-days and participants by study
+phase, checks the study-phase indicators against the observed variables,
+computes the sample and measure descriptives reported in the Method
+(including multilevel coefficient alpha), and draws the figure of the
+reporting schedule in the supplement.
+
 \
-`set_point_save_results`` ``<-`` ``function``(``results``,`\
-`                                   ``tag``,`\
-`                                   ``root`` ``=`` ``rprojroot``::`[`is_rstudio_project`](https://rprojroot.r-lib.org/reference/criteria.html)`,`\
-`                                   ``parts`` ``=`` `[`setdiff`](https://rdrr.io/r/base/sets.html)`(`[`names`](https://rdrr.io/r/base/names.html)`(``set_point_results_parts``)``, ``"dynr-model"``)``)`` ``{`\
-`  ``## The compiled dynr model (dynr-model) is not saved by default: serialized it is`\
-`  ``## about 70 MB (it holds references to its creation environment) and it can be`\
-`  ``` ## rebuilt from specification.Rds and analysis-data.Rds. Pass it in `parts` to keep it. ``\
-`  ``out_dir`` ``<-`` ``set_point_results_dir``(``tag ``=`` ``tag``, root ``=`` ``root``)`\
-`  `[`dir.create`](https://rdrr.io/r/base/files2.html)`(``path ``=`` ``out_dir``, recursive ``=`` ``TRUE``, showWarnings ``=`` ``FALSE``)`\
-\
-`  ``if`` ``(`[`is.null`](https://rdrr.io/r/base/NULL.html)`(``results``$``coefficients``)`` ``&&`` ``!`[`is.null`](https://rdrr.io/r/base/NULL.html)`(``results``$``fit``)``)`` ``{`\
-`    ``results``$``coefficients`` ``<-`` ``stats``::`[`coef`](https://rdrr.io/r/stats/coef.html)`(``results``$``fit``)`\
+`# Schedule checks for the EMO-2026-2640 revision (F2; light; no model fitting).`\
+`# Reads the restricted daily data (.setup/data-private/daily.Rds) and the coded`\
+`# analysis data (.setup/data-private/emotion-data.Rds, written by`\
+`# data-analysis-000) and writes aggregate results only:`\
+`#   .setup/data-analysis/results/derived/F2_person_days.Rds`\
+`#     scheduled and observed person-days and participants by study phase`\
+`#   .setup/data-analysis/results/derived/F2_active_reports.Rds`\
+`#     reports with the active-intervention indicator equal to one, per participant`\
+`#   .setup/data-analysis/results/derived/F2_indicator_check.Rds`\
+`#     missing indicators against observed variables; consistency of the coding`\
+`#   .setup/data-analysis/results/derived/D_descriptives.Rds`\
+`#     sample and measure descriptives reported in the Method (counts, study-phase`\
+`#     lengths, means, multilevel coefficient alpha)`\
+`#   .setup/latex/figures/pdf/emotion-schedule-raster.pdf`\
+`#     participant by study day, study phase and observation status`\
+`# The script stops if a missing indicator falls on a day with an observed`\
+`# analysis variable (the Method states that none does).`\
+`data_analysis_schedule_checks`` ``<-`` ``function``(``few_reports`` ``=`` ``7L``)`` ``{`\
+`  ``root`` ``<-`` ``rprojroot``::`[`is_rstudio_project`](https://rprojroot.r-lib.org/reference/criteria.html)\
+`  ``raw_data`` ``<-`` ``root``$``find_file``(``".setup"``, ``"data-private"``, ``"daily.Rds"``)`\
+`  ``coded_data`` ``<-`` ``root``$``find_file``(``".setup"``, ``"data-private"``, ``"emotion-data.Rds"``)`\
+`  ``if`` ``(``!`[`file.exists`](https://rdrr.io/r/base/files.html)`(``raw_data``)`` ``||`` ``!`[`file.exists`](https://rdrr.io/r/base/files.html)`(``coded_data``)``)`` ``{`\
+`    `[`message`](https://rdrr.io/r/base/message.html)`(``"Data files do not exist: "``, ``raw_data``, ``", "``, ``coded_data``)`\
+`    `[`return`](https://rdrr.io/r/base/function.html)`(`[`invisible`](https://rdrr.io/r/base/invisible.html)`(``NULL``)``)`\
 `  ``}`\
-`  ``if`` ``(`[`is.null`](https://rdrr.io/r/base/NULL.html)`(``results``$``n_person_days_any_observed``)`` ``&&`` ``!`[`is.null`](https://rdrr.io/r/base/NULL.html)`(``results``$``data``)``)`` ``{`\
-`    ``results``$``n_person_days_any_observed`` ``<-`` `[`sum`](https://rdrr.io/r/base/sum.html)`(`\
-`      `[`rowSums`](https://rdrr.io/r/base/colSums.html)`(``!`[`is.na`](https://rdrr.io/r/base/NA.html)`(`[`as.matrix`](https://rdrr.io/r/base/matrix.html)`(``results``$``data``[``results``$``observed``]``)``)``)`` ``>`` ``0L`\
+`  ``daily`` ``<-`` `[`readRDS`](https://rdrr.io/r/base/readRDS.html)`(``file ``=`` ``raw_data``)`\
+`  ``coded`` ``<-`` `[`readRDS`](https://rdrr.io/r/base/readRDS.html)`(``file ``=`` ``coded_data``)`\
+`  ``key`` ``<-`` `[`match`](https://rdrr.io/r/base/match.html)`(`\
+`    x ``=`` `[`paste`](https://rdrr.io/r/base/paste.html)`(``daily``$``PID``, ``daily``$``DAY_IN_STUDY``)``,`\
+`    table ``=`` `[`paste`](https://rdrr.io/r/base/paste.html)`(``coded``$``PID``, ``coded``$``DAY_IN_STUDY``)`\
+`  ``)`\
+`  ``if`` ``(`[`anyNA`](https://rdrr.io/r/base/NA.html)`(``key``)`` ``||`` `[`nrow`](https://rdrr.io/r/base/nrow.html)`(``daily``)`` ``!=`` `[`nrow`](https://rdrr.io/r/base/nrow.html)`(``coded``)``)`` ``{`\
+`    `[`stop`](https://rdrr.io/r/base/stop.html)`(``"daily.Rds and emotion-data.Rds do not have the same participant-days."``)`\
+`  ``}`\
+`  ``coded`` ``<-`` ``coded``[``key``, ``]`\
+`  ``observed`` ``<-`` ``coded``$``ANALYSIS_ANY_OBS`\
+`  ``phase`` ``<-`` ``coded``$``PHASE`\
+`  ``pid`` ``<-`` ``coded``$``PID`\
+`  ``start`` ``<-`` ``coded``$``ACTIVE_START_DAY`\
+`  ``end`` ``<-`` ``coded``$``ACTIVE_END_DAY`\
+`  ``day`` ``<-`` ``coded``$``DAY_IN_STUDY`\
+\
+`  ``# Person-days by study phase.`\
+`  ``person_days`` ``<-`` `[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(`\
+`    phase ``=`` `[`levels`](https://rdrr.io/r/base/levels.html)`(``phase``)``,`\
+`    scheduled ``=`` `[`as.vector`](https://rdrr.io/r/base/vector.html)`(`[`table`](https://rdrr.io/r/base/table.html)`(``phase``)``)``,`\
+`    observed ``=`` `[`as.vector`](https://rdrr.io/r/base/vector.html)`(`[`tapply`](https://rdrr.io/r/base/tapply.html)`(``X ``=`` ``observed``, INDEX ``=`` ``phase``, FUN ``=`` ``sum``)``)``,`\
+`    participants_scheduled ``=`` `[`as.vector`](https://rdrr.io/r/base/vector.html)`(`\
+`      `[`tapply`](https://rdrr.io/r/base/tapply.html)`(``X ``=`` ``pid``, INDEX ``=`` ``phase``, FUN ``=`` ``function``(``x``)`` ``{`\
+`        `[`length`](https://rdrr.io/r/base/length.html)`(`[`unique`](https://rdrr.io/r/base/unique.html)`(``x``)``)`\
+`      ``}``)`\
+`    ``)``,`\
+`    participants_observed ``=`` `[`as.vector`](https://rdrr.io/r/base/vector.html)`(`\
+`      `[`tapply`](https://rdrr.io/r/base/tapply.html)`(``X ``=`` ``pid``[``observed``]``, INDEX ``=`` ``phase``[``observed``]``, FUN ``=`` ``function``(``x``)`` ``{`\
+`        `[`length`](https://rdrr.io/r/base/length.html)`(`[`unique`](https://rdrr.io/r/base/unique.html)`(``x``)``)`\
+`      ``}``)`\
+`    ``)``,`\
+`    stringsAsFactors ``=`` ``FALSE`\
+`  ``)`\
+`  ``person_days``$``observed_fraction`` ``<-`` ``person_days``$``observed`` ``/`` ``person_days``$``scheduled`\
+\
+`  ``# Reports with the active-intervention indicator equal to one.`\
+`  ``active_one`` ``<-`` ``!`[`is.na`](https://rdrr.io/r/base/NA.html)`(``daily``$``ACTIVE_WORK``)`` ``&`` ``daily``$``ACTIVE_WORK`` ``==`` ``1`\
+`  ``n_active_reports`` ``<-`` `[`as.vector`](https://rdrr.io/r/base/vector.html)`(`[`tapply`](https://rdrr.io/r/base/tapply.html)`(``X ``=`` ``active_one``, INDEX ``=`` ``daily``$``PID``, FUN ``=`` ``sum``)``)`\
+`  ``first`` ``<-`` ``!`[`duplicated`](https://rdrr.io/r/base/duplicated.html)`(``pid``)`\
+`  ``active_length`` ``<-`` ``end``[``first``]`` ``-`` ``start``[``first``]`` ``+`` ``1`\
+`  ``observed_post`` ``<-`` `[`as.vector`](https://rdrr.io/r/base/vector.html)`(`\
+`    `[`tapply`](https://rdrr.io/r/base/tapply.html)`(``X ``=`` ``observed`` ``&`` ``phase`` ``==`` ``"post"``, INDEX ``=`` ``pid``, FUN ``=`` ``sum``)`\
+`  ``)`\
+`  ``one_day`` ``<-`` `[`which`](https://rdrr.io/r/base/which.html)`(``active_length`` ``==`` ``1``)`\
+`  ``one_day_cases`` ``<-`` `[`lapply`](https://rdrr.io/r/base/lapply.html)`(`\
+`    X ``=`` ``one_day``,`\
+`    FUN ``=`` ``function``(``i``)`` ``{`\
+`      ``rows`` ``<-`` ``pid`` ``==`` ``pid``[``first``]``[``i``]`\
+`      `[`list`](https://rdrr.io/r/base/list.html)`(`\
+`        active_length ``=`` ``active_length``[``i``]``,`\
+`        n_active_reports ``=`` ``n_active_reports``[``i``]``,`\
+`        last_observed_day ``=`` `[`max`](https://rdrr.io/r/base/Extremes.html)`(``day``[``rows`` ``&`` ``observed``]``)``,`\
+`        active_start_day ``=`` ``start``[``first``]``[``i``]``,`\
+`        observed_days ``=`` `[`as.vector`](https://rdrr.io/r/base/vector.html)`(`\
+`          `[`tapply`](https://rdrr.io/r/base/tapply.html)`(``X ``=`` ``observed``[``rows``]``, INDEX ``=`` ``phase``[``rows``]``, FUN ``=`` ``sum``)`\
+`        ``)``,`\
+`        scheduled_days ``=`` `[`as.vector`](https://rdrr.io/r/base/vector.html)`(`[`table`](https://rdrr.io/r/base/table.html)`(``phase``[``rows``]``)``)`\
+`      ``)`\
+`    ``}`\
+`  ``)`\
+`  ``active_reports`` ``<-`` `[`list`](https://rdrr.io/r/base/list.html)`(`\
+`    n_participants ``=`` `[`length`](https://rdrr.io/r/base/length.html)`(``n_active_reports``)``,`\
+`    few_reports ``=`` ``few_reports``,`\
+`    n_few_reports ``=`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``n_active_reports`` ``<`` ``few_reports``)``,`\
+`    n_active_reports ``=`` `[`summary`](https://rdrr.io/r/base/summary.html)`(``n_active_reports``)``,`\
+`    n_active_reports_table ``=`` `[`table`](https://rdrr.io/r/base/table.html)`(``n_active_reports``)``,`\
+`    active_length ``=`` `[`summary`](https://rdrr.io/r/base/summary.html)`(``active_length``)``,`\
+`    n_no_observed_post ``=`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``observed_post`` ``==`` ``0``)``,`\
+`    n_no_observed_post_few_reports ``=`` `[`sum`](https://rdrr.io/r/base/sum.html)`(`\
+`      ``observed_post`` ``==`` ``0`` ``&`` ``n_active_reports`` ``<`` ``few_reports`\
+`    ``)``,`\
+`    one_day_cases ``=`` ``one_day_cases`\
+`  ``)`\
+\
+`  ``# Missing indicators against observed analysis variables.`\
+`  ``missing_work`` ``<-`` `[`is.na`](https://rdrr.io/r/base/NA.html)`(``daily``$``ACTIVE_WORK``)`\
+`  ``missing_all`` ``<-`` `[`is.na`](https://rdrr.io/r/base/NA.html)`(``daily``$``ACTIVE_ALL``)`\
+`  ``inside`` ``<-`` ``day`` ``>=`` ``start`` ``&`` ``day`` ``<=`` ``end`\
+`  ``indicator_check`` ``<-`` `[`list`](https://rdrr.io/r/base/list.html)`(`\
+`    n_person_days ``=`` `[`nrow`](https://rdrr.io/r/base/nrow.html)`(``daily``)``,`\
+`    n_missing_active_work ``=`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``missing_work``)``,`\
+`    n_missing_active_all ``=`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``missing_all``)``,`\
+`    n_missing_on_observed_day ``=`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``(``missing_work`` ``|`` ``missing_all``)`` ``&`` ``observed``)``,`\
+`    n_observed_person_days ``=`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``observed``)``,`\
+`    n_work_zero_inside_window ``=`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``!``missing_work`` ``&`` ``daily``$``ACTIVE_WORK`` ``==`` ``0`` ``&`` ``inside``)``,`\
+`    n_all_zero_after_start ``=`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``!``missing_all`` ``&`` ``daily``$``ACTIVE_ALL`` ``==`` ``0`` ``&`` ``day`` ``>=`` ``start``)``,`\
+`    n_all_one_before_start ``=`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``!``missing_all`` ``&`` ``daily``$``ACTIVE_ALL`` ``==`` ``1`` ``&`` ``day`` ``<`` ``start``)`\
+`  ``)`\
+`  ``if`` ``(``indicator_check``$``n_missing_on_observed_day`` ``>`` ``0L``)`` ``{`\
+`    `[`stop`](https://rdrr.io/r/base/stop.html)`(`\
+`      ``indicator_check``$``n_missing_on_observed_day``,`\
+`      ``" missing intervention indicators fall on days with an observed variable."`\
 `    ``)`\
 `  ``}`\
 \
-`  ``assigned`` ``<-`` `[`unlist`](https://rdrr.io/r/base/unlist.html)`(``set_point_results_parts``, use.names ``=`` ``FALSE``)`\
-`  ``unassigned`` ``<-`` `[`setdiff`](https://rdrr.io/r/base/sets.html)`(`[`names`](https://rdrr.io/r/base/names.html)`(``results``)``, ``assigned``)`\
-`  ``if`` ``(`[`length`](https://rdrr.io/r/base/length.html)`(``unassigned``)`` ``>`` ``0L``)`` ``{`\
-`    `[`message`](https://rdrr.io/r/base/message.html)`(`\
-`      ``"Unassigned result names stored with 'estimates': "``,`\
-`      `[`paste`](https://rdrr.io/r/base/paste.html)`(``unassigned``, collapse ``=`` ``", "``)`\
+`  ``# Descriptives for the Method.`\
+`  ``analysis`` ``<-`` `[`c`](https://rdrr.io/r/base/c.html)`(``"PE10"``, ``"NE10"``, ``"DAILYMED_INF"``, ``"DAILYINT"``)`\
+`  ``complete`` ``<-`` ``stats``::`[`complete.cases`](https://rdrr.io/r/stats/complete.cases.html)`(``coded``[``, ``analysis``]``)`\
+`  ``complete_days`` ``<-`` `[`as.vector`](https://rdrr.io/r/base/vector.html)`(`[`tapply`](https://rdrr.io/r/base/tapply.html)`(``X ``=`` ``complete``, INDEX ``=`` ``pid``, FUN ``=`` ``sum``)``)`\
+`  ``lengths`` ``<-`` `[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(`\
+`    pre ``=`` ``start``[``first``]`` ``-`` ``1``,`\
+`    active ``=`` ``end``[``first``]`` ``-`` ``start``[``first``]`` ``+`` ``1``,`\
+`    post ``=`` `[`max`](https://rdrr.io/r/base/Extremes.html)`(``day``)`` ``-`` ``end``[``first``]`\
+`  ``)`\
+`  ``length_summary`` ``<-`` `[`sapply`](https://rdrr.io/r/base/lapply.html)`(`\
+`    X ``=`` ``lengths``,`\
+`    FUN ``=`` ``function``(``x``)`` ``{`\
+`      `[`c`](https://rdrr.io/r/base/c.html)`(`\
+`        median ``=`` ``stats``::`[`median`](https://rdrr.io/r/stats/median.html)`(``x``)``,`\
+`        q1 ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``stats``::`[`quantile`](https://rdrr.io/r/stats/quantile.html)`(``x ``=`` ``x``, probs ``=`` ``0.25``)``)``,`\
+`        q3 ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``stats``::`[`quantile`](https://rdrr.io/r/stats/quantile.html)`(``x ``=`` ``x``, probs ``=`` ``0.75``)``)``,`\
+`        min ``=`` `[`min`](https://rdrr.io/r/base/Extremes.html)`(``x``)``,`\
+`        max ``=`` `[`max`](https://rdrr.io/r/base/Extremes.html)`(``x``)`\
+`      ``)`\
+`    ``}`\
+`  ``)`\
+`  ``measures`` ``<-`` `[`sapply`](https://rdrr.io/r/base/lapply.html)`(`\
+`    X ``=`` ``analysis``,`\
+`    FUN ``=`` ``function``(``x``)`` ``{`\
+`      ``y`` ``<-`` ``coded``[[``x``]``]`\
+`      `[`c`](https://rdrr.io/r/base/c.html)`(`\
+`        mean ``=`` `[`mean`](https://rdrr.io/r/base/mean.html)`(``y``, na.rm ``=`` ``TRUE``)``,`\
+`        sd ``=`` ``stats``::`[`sd`](https://rdrr.io/r/stats/sd.html)`(``y``, na.rm ``=`` ``TRUE``)``,`\
+`        min ``=`` `[`min`](https://rdrr.io/r/base/Extremes.html)`(``y``, na.rm ``=`` ``TRUE``)``,`\
+`        max ``=`` `[`max`](https://rdrr.io/r/base/Extremes.html)`(``y``, na.rm ``=`` ``TRUE``)`\
+`      ``)`\
+`    ``}`\
+`  ``)`\
+`  ``items`` ``<-`` `[`list`](https://rdrr.io/r/base/list.html)`(`\
+`    PE10 ``=`` `[`paste0`](https://rdrr.io/r/base/paste.html)`(`\
+`      ``"DAILYDES_"``,`\
+`      `[`c`](https://rdrr.io/r/base/c.html)`(``"AMUSE"``, ``"AWE"``, ``"GRATE"``, ``"HOPE"``, ``"INSP"``, ``"INTER"``, ``"GLAD"``, ``"LOVE"``, ``"PROUD"``, ``"SERE"``)`\
+`    ``)``,`\
+`    NE10 ``=`` `[`paste0`](https://rdrr.io/r/base/paste.html)`(`\
+`      ``"DAILYDES_"``,`\
+`      `[`c`](https://rdrr.io/r/base/c.html)`(``"ANGRY"``, ``"ASHM"``, ``"SCORN"``, ``"DISG"``, ``"EMB"``, ``"GUILT"``, ``"HATE"``, ``"SAD"``, ``"SCARE"``, ``"STRE"``)`\
+`    ``)`\
+`  ``)`\
+`  ``alpha`` ``<-`` ``function``(``covariance``)`` ``{`\
+`    ``k`` ``<-`` `[`ncol`](https://rdrr.io/r/base/nrow.html)`(``covariance``)`\
+`    ``k`` ``/`` ``(``k`` ``-`` ``1``)`` ``*`` ``(``1`` ``-`` `[`sum`](https://rdrr.io/r/base/sum.html)`(`[`diag`](https://rdrr.io/pkg/dynr/man/diag-character-method.html)`(``covariance``)``)`` ``/`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``covariance``)``)`\
+`  ``}`\
+`  ``multilevel_alpha`` ``<-`` `[`sapply`](https://rdrr.io/r/base/lapply.html)`(`\
+`    X ``=`` ``items``,`\
+`    FUN ``=`` ``function``(``cols``)`` ``{`\
+`      ``x`` ``<-`` `[`as.matrix`](https://rdrr.io/r/base/matrix.html)`(``coded``[``, ``cols``]``)`\
+`      ``person_means`` ``<-`` `[`apply`](https://rdrr.io/r/base/apply.html)`(`\
+`        X ``=`` ``x``,`\
+`        MARGIN ``=`` ``2``,`\
+`        FUN ``=`` ``function``(``y``)`` ``{`\
+`          `[`tapply`](https://rdrr.io/r/base/tapply.html)`(``X ``=`` ``y``, INDEX ``=`` ``pid``, FUN ``=`` ``mean``, na.rm ``=`` ``TRUE``)`\
+`        ``}`\
+`      ``)`\
+`      ``centered`` ``<-`` ``x`` ``-`` ``person_means``[`[`match`](https://rdrr.io/r/base/match.html)`(``x ``=`` ``pid``, table ``=`` `[`rownames`](https://rdrr.io/r/base/colnames.html)`(``person_means``)``)``, ``]`\
+`      `[`c`](https://rdrr.io/r/base/c.html)`(`\
+`        within ``=`` `[`alpha`](https://scales.r-lib.org/reference/alpha.html)`(``covariance ``=`` ``stats``::`[`cov`](https://rdrr.io/r/stats/cor.html)`(``x ``=`` ``centered``, use ``=`` ``"pairwise.complete.obs"``)``)``,`\
+`        between ``=`` `[`alpha`](https://scales.r-lib.org/reference/alpha.html)`(``covariance ``=`` ``stats``::`[`cov`](https://rdrr.io/r/stats/cor.html)`(``x ``=`` ``person_means``, use ``=`` ``"pairwise.complete.obs"``)``)`\
+`      ``)`\
+`    ``}`\
+`  ``)`\
+`  ``descriptives`` ``<-`` `[`list`](https://rdrr.io/r/base/list.html)`(`\
+`    n_participants ``=`` `[`length`](https://rdrr.io/r/base/length.html)`(`[`unique`](https://rdrr.io/r/base/unique.html)`(``pid``)``)``,`\
+`    n_days ``=`` `[`max`](https://rdrr.io/r/base/Extremes.html)`(``day``)``,`\
+`    n_person_days ``=`` `[`nrow`](https://rdrr.io/r/base/nrow.html)`(``coded``)``,`\
+`    n_biweekly ``=`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``daily``$``BIWEEKLY`` ``==`` ``1``, na.rm ``=`` ``TRUE``)``,`\
+`    n_any_observed ``=`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``observed``)``,`\
+`    n_complete ``=`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``complete``)``,`\
+`    complete_days ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(`\
+`      mean ``=`` `[`mean`](https://rdrr.io/r/base/mean.html)`(``complete_days``)``,`\
+`      sd ``=`` ``stats``::`[`sd`](https://rdrr.io/r/stats/sd.html)`(``complete_days``)``,`\
+`      median ``=`` ``stats``::`[`median`](https://rdrr.io/r/stats/median.html)`(``complete_days``)`\
+`    ``)``,`\
+`    phase_lengths ``=`` ``length_summary``,`\
+`    measures ``=`` ``measures``,`\
+`    multilevel_alpha ``=`` ``multilevel_alpha`\
+`  ``)`\
+\
+`  ``out_dir`` ``<-`` `[`file.path`](https://rdrr.io/r/base/file.path.html)`(``root``$``find_file``(``".setup"``)``, ``"data-analysis"``, ``"results"``, ``"derived"``)`\
+`  `[`saveRDS`](https://rdrr.io/r/base/readRDS.html)`(``object ``=`` ``descriptives``, file ``=`` `[`file.path`](https://rdrr.io/r/base/file.path.html)`(``out_dir``, ``"D_descriptives.Rds"``)``)`\
+`  `[`saveRDS`](https://rdrr.io/r/base/readRDS.html)`(``object ``=`` ``person_days``, file ``=`` `[`file.path`](https://rdrr.io/r/base/file.path.html)`(``out_dir``, ``"F2_person_days.Rds"``)``)`\
+`  `[`saveRDS`](https://rdrr.io/r/base/readRDS.html)`(``object ``=`` ``active_reports``, file ``=`` `[`file.path`](https://rdrr.io/r/base/file.path.html)`(``out_dir``, ``"F2_active_reports.Rds"``)``)`\
+`  `[`saveRDS`](https://rdrr.io/r/base/readRDS.html)`(``object ``=`` ``indicator_check``, file ``=`` `[`file.path`](https://rdrr.io/r/base/file.path.html)`(``out_dir``, ``"F2_indicator_check.Rds"``)``)`\
+\
+`  ``# Raster: participants (rows, ordered by active start and length) by study day.`\
+`  ``# Colour codes study phase (Okabe-Ito); observed days are dark, unobserved light.`\
+`  ``ids`` ``<-`` `[`unique`](https://rdrr.io/r/base/unique.html)`(``pid``)`\
+`  ``order_ids`` ``<-`` ``ids``[`[`order`](https://rdrr.io/r/base/order.html)`(``start``[``first``]``, ``active_length``)``]`\
+`  ``grid`` ``<-`` `[`matrix`](https://rdrr.io/r/base/matrix.html)`(`\
+`    data ``=`` ``NA_integer_``,`\
+`    nrow ``=`` `[`length`](https://rdrr.io/r/base/length.html)`(``order_ids``)``,`\
+`    ncol ``=`` `[`max`](https://rdrr.io/r/base/Extremes.html)`(``day``)`\
+`  ``)`\
+`  ``row_of`` ``<-`` `[`match`](https://rdrr.io/r/base/match.html)`(``x ``=`` ``pid``, table ``=`` ``order_ids``)`\
+`  ``grid``[`[`cbind`](https://rdrr.io/r/base/cbind.html)`(``row_of``, ``day``)``]`` ``<-`` ``(`[`as.integer`](https://rdrr.io/r/base/integer.html)`(``phase``)`` ``-`` ``1L``)`` ``*`` ``2L`` ``+`` `[`ifelse`](https://rdrr.io/r/base/ifelse.html)`(``observed``, ``2L``, ``1L``)`\
+`  ``okabe_ito`` ``<-`` ``grDevices``::`[`palette.colors`](https://rdrr.io/r/grDevices/palette.html)`(``n ``=`` ``8``, palette ``=`` ``"Okabe-Ito"``)`\
+`  ``phase_cols`` ``<-`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``okabe_ito``[``2``:``4``]``)`\
+`  ``light`` ``<-`` `[`vapply`](https://rdrr.io/r/base/lapply.html)`(`\
+`    X ``=`` ``phase_cols``,`\
+`    FUN ``=`` ``function``(``col``)`` ``{`\
+`      ``grDevices``::`[`colorRampPalette`](https://rdrr.io/r/grDevices/colorRamp.html)`(``colors ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``"white"``, ``col``)``)``(``5``)``[``2``]`\
+`    ``}``,`\
+`    FUN.VALUE ``=`` `[`character`](https://rdrr.io/r/base/character.html)`(``1``)`\
+`  ``)`\
+`  ``cols`` ``<-`` `[`as.vector`](https://rdrr.io/r/base/vector.html)`(`[`rbind`](https://rdrr.io/r/base/cbind.html)`(``light``, ``phase_cols``)``)`\
+`  ``output`` ``<-`` ``root``$``find_file``(``".setup"``, ``"latex"``, ``"figures"``, ``"pdf"``)`\
+`  ``grDevices``::`[`pdf`](https://rdrr.io/r/grDevices/pdf.html)`(`\
+`    file ``=`` `[`file.path`](https://rdrr.io/r/base/file.path.html)`(``output``, ``"emotion-schedule-raster.pdf"``)``,`\
+`    width ``=`` ``6.5``,`\
+`    height ``=`` ``6.5`\
+`  ``)`\
+`  ``graphics``::`[`par`](https://rdrr.io/r/graphics/par.html)`(``mar ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``6.2``, ``4.2``, ``0.6``, ``0.6``)``, mgp ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``2.4``, ``0.7``, ``0``)``)`\
+`  ``graphics``::`[`image`](https://rdrr.io/r/graphics/image.html)`(`\
+`    x ``=`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(`[`ncol`](https://rdrr.io/r/base/nrow.html)`(``grid``)``)``,`\
+`    y ``=`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(`[`nrow`](https://rdrr.io/r/base/nrow.html)`(``grid``)``)``,`\
+`    z ``=`` `[`t`](https://rdrr.io/r/base/t.html)`(``grid``)``,`\
+`    col ``=`` ``cols``,`\
+`    breaks ``=`` `[`seq`](https://rdrr.io/r/base/seq.html)`(``from ``=`` ``0.5``, to ``=`` ``6.5``, by ``=`` ``1``)``,`\
+`    xlab ``=`` ``"Study day"``,`\
+`    ylab ``=`` ``"Participant (ordered by start of active intervention)"``,`\
+`    yaxt ``=`` ``"n"``,`\
+`    las ``=`` ``1``,`\
+`    useRaster ``=`` ``TRUE`\
+`  ``)`\
+`  ``graphics``::`[`legend`](https://rdrr.io/r/graphics/legend.html)`(`\
+`    x ``=`` ``"bottom"``,`\
+`    inset ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``0``, ``-``0.2``)``,`\
+`    xpd ``=`` ``TRUE``,`\
+`    ncol ``=`` ``3``,`\
+`    bty ``=`` ``"n"``,`\
+`    cex ``=`` ``0.75``,`\
+`    fill ``=`` ``cols``,`\
+`    legend ``=`` `[`paste`](https://rdrr.io/r/base/paste.html)`(`\
+`      `[`rep`](https://rdrr.io/r/base/rep.html)`(``x ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``"Pre-intervention"``, ``"Active intervention"``, ``"Post-intervention"``)``, each ``=`` ``2``)``,`\
+`      `[`rep`](https://rdrr.io/r/base/rep.html)`(``x ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``"(no report)"``, ``"(report)"``)``, times ``=`` ``3``)`\
+`    ``)`\
+`  ``)`\
+`  ``grDevices``::`[`dev.off`](https://rdrr.io/r/grDevices/dev.html)`(``)`\
+`  `[`invisible`](https://rdrr.io/r/base/invisible.html)`(`[`list`](https://rdrr.io/r/base/list.html)`(`\
+`    person_days ``=`` ``person_days``,`\
+`    active_reports ``=`` ``active_reports``,`\
+`    indicator_check ``=`` ``indicator_check`\
+`  ``)``)`\
+`}`\
+`data_analysis_schedule_checks``(``)`\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_schedule_checks``)`
+
+## Derived Quantities
+
+Fits no model. From the static and study-phase fits it computes the
+likelihood-ratio comparison, the between-person and innovation
+covariances and correlations with intervals, Monte Carlo impulse
+responses and half-lives, the variance decomposition by variable, and
+Wald *p* values with the Benjamini–Hochberg adjustment across the
+cross-regressive paths. The Monte Carlo draws use the Cholesky factor of
+the parameter covariance matrix, so a seed gives the same draws on any
+machine.
+
+\
+`# Derived quantities for the EMO-2026-2640 revision (A1-A6 in`\
+`# .setup/ai/specs/2026-11-13-emo-revision-final-plan.md).`\
+`#`\
+`# This script does NOT fit models. It reads the saved fits written by scripts`\
+`# 001 (static) and 003 (phase-specific) from .setup/data-analysis/results/`\
+`# (data-analysis-results-io.R), then computes:`\
+`#   A1  static versus phase-specific comparison (LRT, AIC, BIC, B side by side)`\
+`#   A2  Sigma_u and Psi with standard errors and CIs; correlations with CIs`\
+`#   A3  Monte Carlo impulse responses, half-lives, standardized CR paths`\
+`#   A4  variance decomposition (between person, study phase, daily) by process`\
+`#   A6  Wald p values with Benjamini-Hochberg adjustment`\
+`#`\
+`# The Monte Carlo draws use the Cholesky factor of the parameter covariance`\
+`# matrix, so the same seed gives the same draws on any machine.`\
+`#`\
+`# make all sources it (rProject::DataAnalysis()). It needs the private fit`\
+`# results (meta, estimates, inference, multistart, analysis-data); without the`\
+`# phase-specific fit it skips with a message.`\
+\
+`data_analysis_revision_derived`` ``<-`` ``function``(``n_draws`` ``=`` ``10000L``,`\
+`                                           ``seed`` ``=`` ``20261113L``,`\
+`                                           ``horizon`` ``=`` ``14L``,`\
+`                                           ``level`` ``=`` ``0.95``)`` ``{`\
+`  ``root`` ``<-`` ``rprojroot``::`[`is_rstudio_project`](https://rprojroot.r-lib.org/reference/criteria.html)\
+`  `[`source`](https://rdrr.io/r/base/source.html)`(``root``$``find_file``(``".setup"``, ``"data-analysis"``, ``"data-analysis-results-io.R"``)``)`\
+`  ``z_crit`` ``<-`` ``stats``::`[`qnorm`](https://rdrr.io/r/stats/Normal.html)`(``1`` ``-`` ``(``1`` ``-`` ``level``)`` ``/`` ``2``)`\
+\
+`  ``read_fit`` ``<-`` ``function``(``tag``)`` ``{`\
+`    ``answer`` ``<-`` ``set_point_read_results``(`\
+`      tag ``=`` ``tag``,`\
+`      parts ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``"meta"``, ``"estimates"``, ``"inference"``, ``"multistart"``, ``"analysis-data"``)``,`\
+`      root ``=`` ``root`\
+`    ``)`\
+`    ``if`` ``(`[`is.null`](https://rdrr.io/r/base/NULL.html)`(``answer``)``)`` ``{`\
+`      `[`message`](https://rdrr.io/r/base/message.html)`(``"Fit not found, skipped: "``, ``tag``)`\
+`    ``}`\
+`    ``answer`\
+`  ``}`\
+\
+`  ``fit_static`` ``<-`` ``read_fit``(``"static"``)`\
+`  ``fit_phase`` ``<-`` ``read_fit``(``"phase"``)`\
+`  ``if`` ``(`[`is.null`](https://rdrr.io/r/base/NULL.html)`(``fit_phase``)``)`` ``{`\
+`    `[`message`](https://rdrr.io/r/base/message.html)`(``"Skipped: the phase-specific fit (script 003) is not available."``)`\
+`    `[`return`](https://rdrr.io/r/base/function.html)`(`[`invisible`](https://rdrr.io/r/base/invisible.html)`(``NULL``)``)`\
+`  ``}`\
+\
+`  ``observed`` ``<-`` ``fit_phase``$``observed`\
+`  ``k`` ``<-`` `[`length`](https://rdrr.io/r/base/length.html)`(``observed``)`\
+`  ``coef_phase`` ``<-`` ``fit_phase``$``coefficients`\
+`  ``v_phase`` ``<-`` ``fit_phase``$``parameter_diagnostics``$``vcov`\
+\
+`  ``if`` ``(`[`is.null`](https://rdrr.io/r/base/NULL.html)`(``v_phase``)`` ``||`` ``!`[`all`](https://rdrr.io/r/base/all.html)`(`[`names`](https://rdrr.io/r/base/names.html)`(``coef_phase``)`` `[`%in%`](https://rdrr.io/r/base/match.html)` `[`rownames`](https://rdrr.io/r/base/colnames.html)`(``v_phase``)``)``)`` ``{`\
+`    `[`stop`](https://rdrr.io/r/base/stop.html)`(``"The phase fit has no usable parameter covariance matrix."``)`\
+`  ``}`\
+\
+`  ``## -- helpers --------------------------------------------------------------`\
+`  ``pair_names`` ``<-`` ``function``(``prefix``)`` ``{`\
+`    ``out`` ``<-`` `[`matrix`](https://rdrr.io/r/base/matrix.html)`(``""``, nrow ``=`` ``k``, ncol ``=`` ``k``)`\
+`    ``for`` ``(``r`` ``in`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(``k``)``)`` ``{`\
+`      ``for`` ``(``c`` ``in`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(``r``)``)`` ``{`\
+`        ``out``[``r``, ``c``]`` ``<-`` ``out``[``c``, ``r``]`` ``<-`` `[`paste0`](https://rdrr.io/r/base/paste.html)`(``prefix``, ``"_"``, ``r``, ``"_"``, ``c``)`\
+`      ``}`\
+`    ``}`\
+`    ``out`\
+`  ``}`\
+`  ``psi_names`` ``<-`` ``pair_names``(``"psi"``)`\
+`  ``tau_names`` ``<-`` ``pair_names``(``"tau_kappa"``)`\
+`  ``beta_names`` ``<-`` `[`matrix`](https://rdrr.io/r/base/matrix.html)`(`\
+`    `[`paste0`](https://rdrr.io/r/base/paste.html)`(``"beta_"``, `[`rep`](https://rdrr.io/r/base/rep.html)`(`[`seq_len`](https://rdrr.io/r/base/seq.html)`(``k``)``, each ``=`` ``k``)``, ``"_"``, `[`rep`](https://rdrr.io/r/base/rep.html)`(`[`seq_len`](https://rdrr.io/r/base/seq.html)`(``k``)``, times ``=`` ``k``)``)``,`\
+`    nrow ``=`` ``k``,`\
+`    byrow ``=`` ``TRUE`\
+`  ``)`\
+`  ``delta_i_names`` ``<-`` `[`paste0`](https://rdrr.io/r/base/paste.html)`(``"delta_"``, `[`seq_len`](https://rdrr.io/r/base/seq.html)`(``k``)``, ``"_I"``)`\
+`  ``delta_p_names`` ``<-`` `[`paste0`](https://rdrr.io/r/base/paste.html)`(``"delta_"``, `[`seq_len`](https://rdrr.io/r/base/seq.html)`(``k``)``, ``"_P"``)`\
+\
+`  ``build_matrix`` ``<-`` ``function``(``names_matrix``, ``estimates``)`` ``{`\
+`    ``out`` ``<-`` `[`matrix`](https://rdrr.io/r/base/matrix.html)`(``estimates``[``names_matrix``]``, nrow ``=`` ``k``, ncol ``=`` ``k``)`\
+`    `[`dimnames`](https://rdrr.io/r/base/dimnames.html)`(``out``)`` ``<-`` `[`list`](https://rdrr.io/r/base/list.html)`(``observed``, ``observed``)`\
+`    ``out`\
+`  ``}`\
+\
+`  ``stationary_cov`` ``<-`` ``function``(``b``, ``psi``)`` ``{`\
+`    ``vec_psi`` ``<-`` `[`as.vector`](https://rdrr.io/r/base/vector.html)`(``psi``)`\
+`    ``sol`` ``<-`` `[`solve`](https://rdrr.io/r/base/solve.html)`(`[`diag`](https://rdrr.io/pkg/dynr/man/diag-character-method.html)`(``k`` ``*`` ``k``)`` ``-`` `[`kronecker`](https://rdrr.io/r/base/kronecker.html)`(``b``, ``b``)``, ``vec_psi``)`\
+`    ``out`` ``<-`` `[`matrix`](https://rdrr.io/r/base/matrix.html)`(``sol``, nrow ``=`` ``k``, ncol ``=`` ``k``)`\
+`    ``(``out`` ``+`` `[`t`](https://rdrr.io/r/base/t.html)`(``out``)``)`` ``/`` ``2`\
+`  ``}`\
+\
+`  ``is_pd`` ``<-`` ``function``(``x``)`` ``{`\
+`    `[`all`](https://rdrr.io/r/base/all.html)`(`[`eigen`](https://rdrr.io/r/base/eigen.html)`(``x``, symmetric ``=`` ``TRUE``, only.values ``=`` ``TRUE``)``$``values`` ``>`` ``0``)`\
+`  ``}`\
+\
+`  ``## Delta-method SE and CI of g(theta) using a numerical gradient.`\
+`  ``delta_method`` ``<-`` ``function``(``g``, ``theta``, ``v_sub``, ``step`` ``=`` ``1e-6``)`` ``{`\
+`    ``est`` ``<-`` ``g``(``theta``)`\
+`    ``grad`` ``<-`` `[`vapply`](https://rdrr.io/r/base/lapply.html)`(`\
+`      X ``=`` `[`seq_along`](https://rdrr.io/r/base/seq.html)`(``theta``)``,`\
+`      FUN ``=`` ``function``(``i``)`` ``{`\
+`        ``up`` ``<-`` ``theta`\
+`        ``dn`` ``<-`` ``theta`\
+`        ``h`` ``<-`` ``step`` ``*`` `[`max`](https://rdrr.io/r/base/Extremes.html)`(``1``, `[`abs`](https://rdrr.io/r/base/MathFun.html)`(``theta``[``i``]``)``)`\
+`        ``up``[``i``]`` ``<-`` ``up``[``i``]`` ``+`` ``h`\
+`        ``dn``[``i``]`` ``<-`` ``dn``[``i``]`` ``-`` ``h`\
+`        ``(``g``(``up``)`` ``-`` ``g``(``dn``)``)`` ``/`` ``(``2`` ``*`` ``h``)`\
+`      ``}``,`\
+`      FUN.VALUE ``=`` `[`numeric`](https://rdrr.io/r/base/numeric.html)`(``1``)`\
+`    ``)`\
+`    ``se`` ``<-`` `[`sqrt`](https://rdrr.io/r/base/MathFun.html)`(`[`as.numeric`](https://rdrr.io/r/base/numeric.html)`(`[`t`](https://rdrr.io/r/base/t.html)`(``grad``)`` `[`%*%`](https://rdrr.io/r/base/matmult.html)` ``v_sub`` `[`%*%`](https://rdrr.io/r/base/matmult.html)` ``grad``)``)`\
+`    `[`c`](https://rdrr.io/r/base/c.html)`(``estimate ``=`` ``est``, se ``=`` ``se``, lower ``=`` ``est`` ``-`` ``z_crit`` ``*`` ``se``, upper ``=`` ``est`` ``+`` ``z_crit`` ``*`` ``se``)`\
+`  ``}`\
+\
+`  ``## -- A2: Sigma_u and Psi with SEs/CIs, correlations -----------------------`\
+`  ``cov_table`` ``<-`` ``function``(``names_matrix``, ``label``)`` ``{`\
+`    ``rows`` ``<-`` `[`list`](https://rdrr.io/r/base/list.html)`(``)`\
+`    ``for`` ``(``r`` ``in`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(``k``)``)`` ``{`\
+`      ``for`` ``(``c`` ``in`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(``r``)``)`` ``{`\
+`        ``nm`` ``<-`` ``names_matrix``[``r``, ``c``]`\
+`        ``est`` ``<-`` ``coef_phase``[[``nm``]``]`\
+`        ``se`` ``<-`` `[`sqrt`](https://rdrr.io/r/base/MathFun.html)`(``v_phase``[``nm``, ``nm``]``)`\
+`        ``rows``[[`[`length`](https://rdrr.io/r/base/length.html)`(``rows``)`` ``+`` ``1L``]``]`` ``<-`` `[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(`\
+`          matrix ``=`` ``label``,`\
+`          row ``=`` ``observed``[``r``]``,`\
+`          column ``=`` ``observed``[``c``]``,`\
+`          parameter ``=`` ``nm``,`\
+`          estimate ``=`` ``est``,`\
+`          se ``=`` ``se``,`\
+`          lower_95 ``=`` ``est`` ``-`` ``z_crit`` ``*`` ``se``,`\
+`          upper_95 ``=`` ``est`` ``+`` ``z_crit`` ``*`` ``se``,`\
+`          p_value ``=`` ``2`` ``*`` ``stats``::`[`pnorm`](https://rdrr.io/r/stats/Normal.html)`(``-`[`abs`](https://rdrr.io/r/base/MathFun.html)`(``est`` ``/`` ``se``)``)``,`\
+`          stringsAsFactors ``=`` ``FALSE`\
+`        ``)`\
+`      ``}`\
+`    ``}`\
+`    `[`do.call`](https://rdrr.io/r/base/do.call.html)`(``what ``=`` ``rbind``, args ``=`` ``rows``)`\
+`  ``}`\
+\
+`  ``cor_table`` ``<-`` ``function``(``names_matrix``, ``label``)`` ``{`\
+`    ``sel`` ``<-`` `[`unique`](https://rdrr.io/r/base/unique.html)`(`[`as.vector`](https://rdrr.io/r/base/vector.html)`(``names_matrix``)``)`\
+`    ``theta`` ``<-`` ``coef_phase``[``sel``]`\
+`    ``v_sub`` ``<-`` ``v_phase``[``sel``, ``sel``, drop ``=`` ``FALSE``]`\
+`    ``rows`` ``<-`` `[`list`](https://rdrr.io/r/base/list.html)`(``)`\
+`    ``for`` ``(``r`` ``in`` ``2``:``k``)`` ``{`\
+`      ``for`` ``(``c`` ``in`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(``r`` ``-`` ``1L``)``)`` ``{`\
+`        ``g`` ``<-`` ``function``(``par``)`` ``{`\
+`          ``cov_value`` ``<-`` ``par``[[``names_matrix``[``r``, ``c``]``]``]`\
+`          ``cov_value`` ``/`` `[`sqrt`](https://rdrr.io/r/base/MathFun.html)`(``par``[[``names_matrix``[``r``, ``r``]``]``]`` ``*`` ``par``[[``names_matrix``[``c``, ``c``]``]``]``)`\
+`        ``}`\
+`        ``dm`` ``<-`` ``delta_method``(``g ``=`` ``g``, theta ``=`` ``theta``, v_sub ``=`` ``v_sub``)`\
+`        ``## Fisher z interval keeps the CI inside (-1, 1).`\
+`        ``fz`` ``<-`` `[`atanh`](https://rdrr.io/r/base/Hyperbolic.html)`(``dm``[[``"estimate"``]``]``)`\
+`        ``fz_se`` ``<-`` ``dm``[[``"se"``]``]`` ``/`` ``(``1`` ``-`` ``dm``[[``"estimate"``]``]``^``2``)`\
+`        ``rows``[[`[`length`](https://rdrr.io/r/base/length.html)`(``rows``)`` ``+`` ``1L``]``]`` ``<-`` `[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(`\
+`          matrix ``=`` ``label``,`\
+`          row ``=`` ``observed``[``r``]``,`\
+`          column ``=`` ``observed``[``c``]``,`\
+`          estimate ``=`` ``dm``[[``"estimate"``]``]``,`\
+`          se ``=`` ``dm``[[``"se"``]``]``,`\
+`          lower_95 ``=`` `[`tanh`](https://rdrr.io/r/base/Hyperbolic.html)`(``fz`` ``-`` ``z_crit`` ``*`` ``fz_se``)``,`\
+`          upper_95 ``=`` `[`tanh`](https://rdrr.io/r/base/Hyperbolic.html)`(``fz`` ``+`` ``z_crit`` ``*`` ``fz_se``)``,`\
+`          stringsAsFactors ``=`` ``FALSE`\
+`        ``)`\
+`      ``}`\
+`    ``}`\
+`    `[`do.call`](https://rdrr.io/r/base/do.call.html)`(``what ``=`` ``rbind``, args ``=`` ``rows``)`\
+`  ``}`\
+\
+`  ``table_covariances`` ``<-`` `[`rbind`](https://rdrr.io/r/base/cbind.html)`(`\
+`    ``cov_table``(``names_matrix ``=`` ``tau_names``, label ``=`` ``"Sigma_u"``)``,`\
+`    ``cov_table``(``names_matrix ``=`` ``psi_names``, label ``=`` ``"Psi"``)`\
+`  ``)`\
+`  ``table_correlations`` ``<-`` `[`rbind`](https://rdrr.io/r/base/cbind.html)`(`\
+`    ``cor_table``(``names_matrix ``=`` ``tau_names``, label ``=`` ``"Sigma_u"``)``,`\
+`    ``cor_table``(``names_matrix ``=`` ``psi_names``, label ``=`` ``"Psi"``)`\
+`  ``)`\
+\
+`  ``## -- Monte Carlo draws (A3, A4) -------------------------------------------`\
+`  ``mc_names`` ``<-`` `[`unique`](https://rdrr.io/r/base/unique.html)`(`[`c`](https://rdrr.io/r/base/c.html)`(`\
+`    `[`as.vector`](https://rdrr.io/r/base/vector.html)`(``beta_names``)``, `[`as.vector`](https://rdrr.io/r/base/vector.html)`(``psi_names``)``, `[`as.vector`](https://rdrr.io/r/base/vector.html)`(``tau_names``)``,`\
+`    ``delta_i_names``, ``delta_p_names`\
+`  ``)``)`\
+`  ``mc_mean`` ``<-`` ``coef_phase``[``mc_names``]`\
+`  ``mc_v`` ``<-`` ``v_phase``[``mc_names``, ``mc_names``, drop ``=`` ``FALSE``]`\
+`  ``mc_v`` ``<-`` ``(``mc_v`` ``+`` `[`t`](https://rdrr.io/r/base/t.html)`(``mc_v``)``)`` ``/`` ``2`\
+`  ``mc_root`` ``<-`` `[`chol`](https://rdrr.io/r/base/chol.html)`(``mc_v``)`\
+`  `[`set.seed`](https://rdrr.io/r/base/Random.html)`(``seed``)`\
+`  ``z_draws`` ``<-`` `[`matrix`](https://rdrr.io/r/base/matrix.html)`(``stats``::`[`rnorm`](https://rdrr.io/r/stats/Normal.html)`(``n_draws`` ``*`` `[`length`](https://rdrr.io/r/base/length.html)`(``mc_names``)``)``, nrow ``=`` ``n_draws``)`\
+`  ``draws`` ``<-`` `[`sweep`](https://rdrr.io/r/base/sweep.html)`(``z_draws`` `[`%*%`](https://rdrr.io/r/base/matmult.html)` ``mc_root``, ``2``, ``mc_mean``, ``"+"``)`\
+`  `[`colnames`](https://rdrr.io/r/base/colnames.html)`(``draws``)`` ``<-`` ``mc_names`\
+\
+`  ``## Phase proportions of analyzed person-days, per process.`\
+`  ``dat`` ``<-`` ``fit_phase``$``data`\
+`  ``phase_share`` ``<-`` `[`vapply`](https://rdrr.io/r/base/lapply.html)`(`\
+`    X ``=`` ``observed``,`\
+`    FUN ``=`` ``function``(``v``)`` ``{`\
+`      ``keep`` ``<-`` ``!`[`is.na`](https://rdrr.io/r/base/NA.html)`(``dat``[[``v``]``]``)`` ``&`` ``!`[`is.na`](https://rdrr.io/r/base/NA.html)`(``dat``$``PHASE``)`\
+`      `[`c`](https://rdrr.io/r/base/c.html)`(`\
+`        I ``=`` `[`mean`](https://rdrr.io/r/base/mean.html)`(``dat``$``PHASE``[``keep``]`` ``==`` ``"intervention"``)``,`\
+`        P ``=`` `[`mean`](https://rdrr.io/r/base/mean.html)`(``dat``$``PHASE``[``keep``]`` ``==`` ``"post"``)`\
+`      ``)`\
+`    ``}``,`\
+`    FUN.VALUE ``=`` `[`numeric`](https://rdrr.io/r/base/numeric.html)`(``2``)`\
+`  ``)`\
+\
+`  ``summarize_draws`` ``<-`` ``function``(``x``)`` ``{`\
+`    `[`c`](https://rdrr.io/r/base/c.html)`(`\
+`      estimate ``=`` ``NA_real_``,`\
+`      lower_95 ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``stats``::`[`quantile`](https://rdrr.io/r/stats/quantile.html)`(``x``, probs ``=`` ``(``1`` ``-`` ``level``)`` ``/`` ``2``, na.rm ``=`` ``TRUE``)``)``,`\
+`      upper_95 ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``stats``::`[`quantile`](https://rdrr.io/r/stats/quantile.html)`(``x``, probs ``=`` ``1`` ``-`` ``(``1`` ``-`` ``level``)`` ``/`` ``2``, na.rm ``=`` ``TRUE``)``)`\
 `    ``)`\
 `  ``}`\
 \
-`  ``for`` ``(``part`` ``in`` ``parts``)`` ``{`\
-`    ``names_part`` ``<-`` ``set_point_results_parts``[[``part``]``]`\
-`    ``if`` ``(`[`identical`](https://rdrr.io/r/base/identical.html)`(``part``, ``"estimates"``)``)`` ``{`\
-`      ``names_part`` ``<-`` `[`c`](https://rdrr.io/r/base/c.html)`(``names_part``, ``unassigned``)`\
-`    ``}`\
-`    ``names_part`` ``<-`` `[`intersect`](https://rdrr.io/r/base/sets.html)`(``names_part``, `[`names`](https://rdrr.io/r/base/names.html)`(``results``)``)`\
-`    ``content`` ``<-`` ``results``[``names_part``]`\
-`    ``if`` ``(``part`` ``==`` ``"fit-object"`` ``&&`\
-`      `[`all`](https://rdrr.io/r/base/all.html)`(`[`c`](https://rdrr.io/r/base/c.html)`(``"fit"``, ``"optimization_fit"``)`` `[`%in%`](https://rdrr.io/r/base/match.html)` `[`names`](https://rdrr.io/r/base/names.html)`(``content``)``)`` ``&&`\
-`      `[`identical`](https://rdrr.io/r/base/identical.html)`(``content``$``fit``, ``content``$``optimization_fit``)``)`` ``{`\
-`      ``content``$``optimization_fit`` ``<-`` ``"identical to fit"`\
-`    ``}`\
-`    ``if`` ``(``!``part`` `[`%in%`](https://rdrr.io/r/base/match.html)` ``set_point_results_dynr_parts``)`` ``{`\
-`      ``content`` ``<-`` ``set_point_strip_environments``(``content``)`\
-`    ``}`\
-`    ``if`` ``(`[`identical`](https://rdrr.io/r/base/identical.html)`(``part``, ``"meta"``)``)`` ``{`\
-`      ``content``$``saved_at`` ``<-`` `[`format`](https://rdrr.io/r/base/format.html)`(`[`Sys.time`](https://rdrr.io/r/base/Sys.time.html)`(``)``, ``"%Y-%m-%d %H:%M:%S"``)`\
-`    ``}`\
-`    ``target`` ``<-`` `[`file.path`](https://rdrr.io/r/base/file.path.html)`(``out_dir``, `[`paste0`](https://rdrr.io/r/base/paste.html)`(``part``, ``".Rds"``)``)`\
-`    `[`saveRDS`](https://rdrr.io/r/base/readRDS.html)`(``object ``=`` ``content``, file ``=`` ``target``, compress ``=`` ``"xz"``)`\
-`  ``}`\
-`  `[`invisible`](https://rdrr.io/r/base/invisible.html)`(``out_dir``)`\
-`}`\
-\
-`set_point_read_results`` ``<-`` ``function``(``tag``,`\
-`                                   ``parts`` ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``"meta"``, ``"estimates"``, ``"inference"``, ``"multistart"``)``,`\
-`                                   ``root`` ``=`` ``rprojroot``::`[`is_rstudio_project`](https://rprojroot.r-lib.org/reference/criteria.html)`)`` ``{`\
-`  ``out_dir`` ``<-`` ``set_point_results_dir``(``tag ``=`` ``tag``, root ``=`` ``root``)`\
-`  ``answer`` ``<-`` `[`list`](https://rdrr.io/r/base/list.html)`(``)`\
-`  ``for`` ``(``part`` ``in`` ``parts``)`` ``{`\
-`    ``target`` ``<-`` `[`file.path`](https://rdrr.io/r/base/file.path.html)`(``out_dir``, `[`paste0`](https://rdrr.io/r/base/paste.html)`(``part``, ``".Rds"``)``)`\
-`    ``if`` ``(``!`[`file.exists`](https://rdrr.io/r/base/files.html)`(``target``)``)`` ``{`\
+`  ``point`` ``<-`` ``function``(``par``)`` ``{`\
+`    ``b`` ``<-`` ``build_matrix``(``beta_names``, ``par``)`\
+`    ``psi`` ``<-`` ``build_matrix``(``psi_names``, ``par``)`\
+`    ``ok`` ``<-`` `[`max`](https://rdrr.io/r/base/Extremes.html)`(`[`Mod`](https://rdrr.io/r/base/complex.html)`(`[`eigen`](https://rdrr.io/r/base/eigen.html)`(``b``, only.values ``=`` ``TRUE``)``$``values``)``)`` ``<`` ``1`` ``&&`` ``is_pd``(``psi``)`\
+`    ``if`` ``(``!``ok``)`` ``{`\
 `      `[`return`](https://rdrr.io/r/base/function.html)`(``NULL``)`\
 `    ``}`\
-`    ``content`` ``<-`` `[`readRDS`](https://rdrr.io/r/base/readRDS.html)`(``file ``=`` ``target``)`\
-`    ``if`` ``(`[`identical`](https://rdrr.io/r/base/identical.html)`(``part``, ``"fit-object"``)`` ``&&`\
-`      `[`identical`](https://rdrr.io/r/base/identical.html)`(``content``$``optimization_fit``, ``"identical to fit"``)``)`` ``{`\
-`      ``content``$``optimization_fit`` ``<-`` ``content``$``fit`\
+`    ``sigma_z`` ``<-`` ``stationary_cov``(``b ``=`` ``b``, psi ``=`` ``psi``)`\
+`    ``sd_z`` ``<-`` `[`sqrt`](https://rdrr.io/r/base/MathFun.html)`(`[`diag`](https://rdrr.io/pkg/dynr/man/diag-character-method.html)`(``sigma_z``)``)`\
+`    ``irf`` ``<-`` `[`array`](https://rdrr.io/r/base/array.html)`(`\
+`      ``NA_real_``,`\
+`      dim ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``horizon`` ``+`` ``1L``, ``k``, ``k``)``,`\
+`      dimnames ``=`` `[`list`](https://rdrr.io/r/base/list.html)`(``h ``=`` ``0``:``horizon``, response ``=`` ``observed``, shock ``=`` ``observed``)`\
+`    ``)`\
+`    ``irf_unit`` ``<-`` ``irf`\
+`    ``power`` ``<-`` `[`diag`](https://rdrr.io/pkg/dynr/man/diag-character-method.html)`(``k``)`\
+`    ``for`` ``(``h`` ``in`` ``0``:``horizon``)`` ``{`\
+`      ``for`` ``(``j`` ``in`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(``k``)``)`` ``{`\
+`        ``irf``[``h`` ``+`` ``1L``, , ``j``]`` ``<-`` ``(``power`` `[`%*%`](https://rdrr.io/r/base/matmult.html)` ``(`[`sqrt`](https://rdrr.io/r/base/MathFun.html)`(``psi``[``j``, ``j``]``)`` ``*`` `[`diag`](https://rdrr.io/pkg/dynr/man/diag-character-method.html)`(``k``)``[``, ``j``]``)``)`\
+`        ``irf_unit``[``h`` ``+`` ``1L``, , ``j``]`` ``<-`` ``power`` `[`%*%`](https://rdrr.io/r/base/matmult.html)` `[`diag`](https://rdrr.io/pkg/dynr/man/diag-character-method.html)`(``k``)``[``, ``j``]`\
+`      ``}`\
+`      ``power`` ``<-`` ``b`` `[`%*%`](https://rdrr.io/r/base/matmult.html)` ``power`\
 `    ``}`\
-`    ``answer`` ``<-`` `[`c`](https://rdrr.io/r/base/c.html)`(``answer``, ``content``)`\
-`  ``}`\
-`  ``answer`\
-`}`\
-\
-`## Derived quantities (data-analysis-006): one small file per analysis under`\
-`## .setup/data-analysis/results/derived/, instead of one list.`\
-`set_point_save_derived`` ``<-`` ``function``(``results``, ``root`` ``=`` ``rprojroot``::`[`is_rstudio_project`](https://rprojroot.r-lib.org/reference/criteria.html)`)`` ``{`\
-`  ``out_dir`` ``<-`` `[`file.path`](https://rdrr.io/r/base/file.path.html)`(``root``$``find_file``(``".setup"``)``, ``"data-analysis"``, ``"results"``, ``"derived"``)`\
-`  `[`dir.create`](https://rdrr.io/r/base/files2.html)`(``path ``=`` ``out_dir``, recursive ``=`` ``TRUE``, showWarnings ``=`` ``FALSE``)`\
-`  ``for`` ``(``name`` ``in`` `[`names`](https://rdrr.io/r/base/names.html)`(``results``)``)`` ``{`\
-`    `[`saveRDS`](https://rdrr.io/r/base/readRDS.html)`(`\
-`      object ``=`` ``set_point_strip_environments``(``results``[[``name``]``]``)``,`\
-`      file ``=`` `[`file.path`](https://rdrr.io/r/base/file.path.html)`(``out_dir``, `[`paste0`](https://rdrr.io/r/base/paste.html)`(``name``, ``".Rds"``)``)``,`\
-`      compress ``=`` ``"xz"`\
+`    ``cumulative_7`` ``<-`` `[`apply`](https://rdrr.io/r/base/apply.html)`(``irf_unit``[``2``:``8``, , , drop ``=`` ``FALSE``]``, `[`c`](https://rdrr.io/r/base/c.html)`(``2``, ``3``)``, ``sum``)`\
+`    ``spectral_radius`` ``<-`` `[`max`](https://rdrr.io/r/base/Extremes.html)`(`[`Mod`](https://rdrr.io/r/base/complex.html)`(`[`eigen`](https://rdrr.io/r/base/eigen.html)`(``b``, only.values ``=`` ``TRUE``)``$``values``)``)`\
+`    ``std_cr`` ``<-`` ``b`` ``*`` `[`outer`](https://rdrr.io/r/base/outer.html)`(``1`` ``/`` ``sd_z``, ``sd_z``)`\
+`    ``half_life`` ``<-`` `[`log`](https://rdrr.io/r/base/Log.html)`(``0.5``)`` ``/`` `[`log`](https://rdrr.io/r/base/Log.html)`(`[`abs`](https://rdrr.io/r/base/MathFun.html)`(`[`diag`](https://rdrr.io/pkg/dynr/man/diag-character-method.html)`(``b``)``)``)`\
+`    ``half_life``[`[`diag`](https://rdrr.io/pkg/dynr/man/diag-character-method.html)`(``b``)`` ``<=`` ``0``]`` ``<-`` ``NA_real_`\
+`    ``vd`` ``<-`` `[`vapply`](https://rdrr.io/r/base/lapply.html)`(`\
+`      X ``=`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(``k``)``,`\
+`      FUN ``=`` ``function``(``j``)`` ``{`\
+`        ``d_i`` ``<-`` ``par``[[``delta_i_names``[``j``]``]``]`\
+`        ``d_p`` ``<-`` ``par``[[``delta_p_names``[``j``]``]``]`\
+`        ``p_i`` ``<-`` ``phase_share``[``"I"``, ``j``]`\
+`        ``p_p`` ``<-`` ``phase_share``[``"P"``, ``j``]`\
+`        ``between`` ``<-`` ``par``[[``tau_names``[``j``, ``j``]``]``]`\
+`        ``phase`` ``<-`` ``p_i`` ``*`` ``d_i``^``2`` ``+`` ``p_p`` ``*`` ``d_p``^``2`` ``-`` ``(``p_i`` ``*`` ``d_i`` ``+`` ``p_p`` ``*`` ``d_p``)``^``2`\
+`        ``daily`` ``<-`` ``sigma_z``[``j``, ``j``]`\
+`        `[`c`](https://rdrr.io/r/base/c.html)`(``between ``=`` ``between``, study_phase ``=`` ``phase``, daily ``=`` ``daily``)`\
+`      ``}``,`\
+`      FUN.VALUE ``=`` `[`numeric`](https://rdrr.io/r/base/numeric.html)`(``3``)`\
+`    ``)`\
+`    `[`colnames`](https://rdrr.io/r/base/colnames.html)`(``vd``)`` ``<-`` ``observed`\
+`    `[`list`](https://rdrr.io/r/base/list.html)`(`\
+`      irf ``=`` ``irf``, irf_unit ``=`` ``irf_unit``, cumulative_7 ``=`` ``cumulative_7``,`\
+`      spectral_radius ``=`` ``spectral_radius``, std_cr ``=`` ``std_cr``,`\
+`      half_life ``=`` ``half_life``, vd ``=`` ``vd``, sd_z ``=`` ``sd_z``, sigma_z ``=`` ``sigma_z`\
 `    ``)`\
 `  ``}`\
-`  `[`invisible`](https://rdrr.io/r/base/invisible.html)`(``out_dir``)`\
+\
+`  ``est_point`` ``<-`` ``point``(``par ``=`` ``coef_phase``)`\
+`  ``if`` ``(`[`is.null`](https://rdrr.io/r/base/NULL.html)`(``est_point``)``)`` ``{`\
+`    `[`stop`](https://rdrr.io/r/base/stop.html)`(``"The point estimate is unstable or Psi is not positive definite."``)`\
+`  ``}`\
+\
+`  ``draw_results`` ``<-`` `[`lapply`](https://rdrr.io/r/base/lapply.html)`(`\
+`    X ``=`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(``n_draws``)``,`\
+`    FUN ``=`` ``function``(``i``)`` ``{`\
+`      ``point``(``par ``=`` ``draws``[``i``, ``]``)`\
+`    ``}`\
+`  ``)`\
+`  ``n_ok`` ``<-`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``!`[`vapply`](https://rdrr.io/r/base/lapply.html)`(``X ``=`` ``draw_results``, FUN ``=`` ``is.null``, FUN.VALUE ``=`` `[`logical`](https://rdrr.io/r/base/logical.html)`(``1``)``)``)`\
+`  ``draw_results`` ``<-`` ``draw_results``[``!`[`vapply`](https://rdrr.io/r/base/lapply.html)`(``X ``=`` ``draw_results``, FUN ``=`` ``is.null``, FUN.VALUE ``=`` `[`logical`](https://rdrr.io/r/base/logical.html)`(``1``)``)``]`\
+\
+`  ``stack`` ``<-`` ``function``(``extract``)`` ``{`\
+`    `[`simplify2array`](https://rdrr.io/r/base/lapply.html)`(`[`lapply`](https://rdrr.io/r/base/lapply.html)`(``X ``=`` ``draw_results``, FUN ``=`` ``extract``)``)`\
+`  ``}`\
+`  ``band`` ``<-`` ``function``(``arr``, ``est``)`` ``{`\
+`    ``lo`` ``<-`` `[`apply`](https://rdrr.io/r/base/apply.html)`(``arr``, `[`seq_along`](https://rdrr.io/r/base/seq.html)`(`[`dim`](https://rdrr.io/r/base/dim.html)`(``arr``)``)``[``-`[`length`](https://rdrr.io/r/base/length.html)`(`[`dim`](https://rdrr.io/r/base/dim.html)`(``arr``)``)``]``, ``stats``::`[`quantile`](https://rdrr.io/r/stats/quantile.html)`,`\
+`      probs ``=`` ``(``1`` ``-`` ``level``)`` ``/`` ``2``, na.rm ``=`` ``TRUE`\
+`    ``)`\
+`    ``hi`` ``<-`` `[`apply`](https://rdrr.io/r/base/apply.html)`(``arr``, `[`seq_along`](https://rdrr.io/r/base/seq.html)`(`[`dim`](https://rdrr.io/r/base/dim.html)`(``arr``)``)``[``-`[`length`](https://rdrr.io/r/base/length.html)`(`[`dim`](https://rdrr.io/r/base/dim.html)`(``arr``)``)``]``, ``stats``::`[`quantile`](https://rdrr.io/r/stats/quantile.html)`,`\
+`      probs ``=`` ``1`` ``-`` ``(``1`` ``-`` ``level``)`` ``/`` ``2``, na.rm ``=`` ``TRUE`\
+`    ``)`\
+`    `[`list`](https://rdrr.io/r/base/list.html)`(``estimate ``=`` ``est``, lower_95 ``=`` ``lo``, upper_95 ``=`` ``hi``)`\
+`  ``}`\
+\
+`  ``irf_band`` ``<-`` ``band``(``arr ``=`` `[`stack`](https://rdrr.io/r/utils/stack.html)`(``function``(``x``)`` ``x``$``irf``)``, est ``=`` ``est_point``$``irf``)`\
+`  ``irf_unit_band`` ``<-`` ``band``(``arr ``=`` `[`stack`](https://rdrr.io/r/utils/stack.html)`(``function``(``x``)`` ``x``$``irf_unit``)``, est ``=`` ``est_point``$``irf_unit``)`\
+`  ``cumulative_7_band`` ``<-`` ``band``(``arr ``=`` `[`stack`](https://rdrr.io/r/utils/stack.html)`(``function``(``x``)`` ``x``$``cumulative_7``)``, est ``=`` ``est_point``$``cumulative_7``)`\
+`  ``rho_draws`` ``<-`` `[`vapply`](https://rdrr.io/r/base/lapply.html)`(``X ``=`` ``draw_results``, FUN ``=`` ``function``(``x``)`` ``x``$``spectral_radius``, FUN.VALUE ``=`` `[`numeric`](https://rdrr.io/r/base/numeric.html)`(``1``)``)`\
+`  ``spectral_radius_band`` ``<-`` `[`c`](https://rdrr.io/r/base/c.html)`(`\
+`    estimate ``=`` ``est_point``$``spectral_radius``,`\
+`    lower_95 ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``stats``::`[`quantile`](https://rdrr.io/r/stats/quantile.html)`(``rho_draws``, probs ``=`` ``(``1`` ``-`` ``level``)`` ``/`` ``2``)``)``,`\
+`    upper_95 ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``stats``::`[`quantile`](https://rdrr.io/r/stats/quantile.html)`(``rho_draws``, probs ``=`` ``1`` ``-`` ``(``1`` ``-`` ``level``)`` ``/`` ``2``)``)`\
+`  ``)`\
+`  ``std_cr_band`` ``<-`` ``band``(``arr ``=`` `[`stack`](https://rdrr.io/r/utils/stack.html)`(``function``(``x``)`` ``x``$``std_cr``)``, est ``=`` ``est_point``$``std_cr``)`\
+`  ``half_life_band`` ``<-`` ``band``(``arr ``=`` `[`stack`](https://rdrr.io/r/utils/stack.html)`(``function``(``x``)`` ``x``$``half_life``)``, est ``=`` ``est_point``$``half_life``)`\
+\
+`  ``## A4 shares: share = component / (between + study phase + daily).`\
+`  ``share`` ``<-`` ``function``(``vd``)`` ``{`\
+`    `[`sweep`](https://rdrr.io/r/base/sweep.html)`(``vd``, ``2``, `[`colSums`](https://rdrr.io/r/base/colSums.html)`(``vd``)``, ``"/"``)`\
+`  ``}`\
+`  ``share_draws`` ``<-`` `[`stack`](https://rdrr.io/r/utils/stack.html)`(``function``(``x``)`` ``share``(``x``$``vd``)``)`\
+`  ``share_band`` ``<-`` ``band``(``arr ``=`` ``share_draws``, est ``=`` ``share``(``est_point``$``vd``)``)`\
+`  ``variance_band`` ``<-`` ``band``(``arr ``=`` `[`stack`](https://rdrr.io/r/utils/stack.html)`(``function``(``x``)`` ``x``$``vd``)``, est ``=`` ``est_point``$``vd``)`\
+\
+`  ``## -- A6: exact p values and BH ----------------------------------------------`\
+`  ``cross_beta`` ``<-`` `[`setdiff`](https://rdrr.io/r/base/sets.html)`(`[`as.vector`](https://rdrr.io/r/base/vector.html)`(`[`t`](https://rdrr.io/r/base/t.html)`(``beta_names``)``)``, `[`diag`](https://rdrr.io/pkg/dynr/man/diag-character-method.html)`(``beta_names``)``)`\
+`  ``adjust_family`` ``<-`` ``function``(``par_names``, ``label``)`` ``{`\
+`    ``est`` ``<-`` ``coef_phase``[``par_names``]`\
+`    ``se`` ``<-`` `[`sqrt`](https://rdrr.io/r/base/MathFun.html)`(`[`diag`](https://rdrr.io/pkg/dynr/man/diag-character-method.html)`(``v_phase``[``par_names``, ``par_names``, drop ``=`` ``FALSE``]``)``)`\
+`    ``p`` ``<-`` ``2`` ``*`` ``stats``::`[`pnorm`](https://rdrr.io/r/stats/Normal.html)`(``-`[`abs`](https://rdrr.io/r/base/MathFun.html)`(``est`` ``/`` ``se``)``)`\
+`    `[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(`\
+`      family ``=`` ``label``,`\
+`      parameter ``=`` ``par_names``,`\
+`      estimate ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``est``)``,`\
+`      se ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``se``)``,`\
+`      lower_95 ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``est`` ``-`` ``z_crit`` ``*`` ``se``)``,`\
+`      upper_95 ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``est`` ``+`` ``z_crit`` ``*`` ``se``)``,`\
+`      z ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``est`` ``/`` ``se``)``,`\
+`      p_exact ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``p``)``,`\
+`      p_bh ``=`` ``stats``::`[`p.adjust`](https://rdrr.io/r/stats/p.adjust.html)`(``p ``=`` ``p``, method ``=`` ``"BH"``)``,`\
+`      stringsAsFactors ``=`` ``FALSE`\
+`    ``)`\
+`  ``}`\
+`  ``table_adjusted`` ``<-`` `[`rbind`](https://rdrr.io/r/base/cbind.html)`(`\
+`    ``adjust_family``(``par_names ``=`` ``cross_beta``, label ``=`` ``"CR paths (12)"``)``,`\
+`    ``adjust_family``(``par_names ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``delta_i_names``, ``delta_p_names``)``, label ``=`` ``"Phase shifts (8)"``)``,`\
+`    ``adjust_family``(``par_names ``=`` `[`diag`](https://rdrr.io/pkg/dynr/man/diag-character-method.html)`(``beta_names``)``, label ``=`` ``"AR paths (4)"``)`\
+`  ``)`\
+\
+`  ``## -- A1: static versus phase-specific -------------------------------------`\
+`  ``table_a1`` ``<-`` ``NULL`\
+`  ``table_b_side`` ``<-`` ``NULL`\
+`  ``if`` ``(``!`[`is.null`](https://rdrr.io/r/base/NULL.html)`(``fit_static``)``)`` ``{`\
+`    ``n_obs`` ``<-`` `[`sum`](https://rdrr.io/r/base/sum.html)`(`[`rowSums`](https://rdrr.io/r/base/colSums.html)`(``!`[`is.na`](https://rdrr.io/r/base/NA.html)`(`[`as.matrix`](https://rdrr.io/r/base/matrix.html)`(``fit_phase``$``data``[``observed``]``)``)``)`` ``>`` ``0L``)`\
+`    ``same_rows`` ``<-`` `[`identical`](https://rdrr.io/r/base/identical.html)`(`[`nrow`](https://rdrr.io/r/base/nrow.html)`(``fit_static``$``data``)``, `[`nrow`](https://rdrr.io/r/base/nrow.html)`(``fit_phase``$``data``)``)`\
+`    ``nll_s`` ``<-`` ``fit_static``$``final_neg_log_likelihood`\
+`    ``nll_p`` ``<-`` ``fit_phase``$``final_neg_log_likelihood`\
+`    ``k_s`` ``<-`` ``fit_static``$``number_free_parameters`\
+`    ``k_p`` ``<-`` ``fit_phase``$``number_free_parameters`\
+`    ``lrt`` ``<-`` ``2`` ``*`` ``(``nll_s`` ``-`` ``nll_p``)`\
+`    ``table_a1`` ``<-`` `[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(`\
+`      model ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``"static"``, ``"phase_specific"``)``,`\
+`      neg_log_likelihood ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``nll_s``, ``nll_p``)``,`\
+`      n_parameters ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``k_s``, ``k_p``)``,`\
+`      AIC ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``2`` ``*`` ``nll_s`` ``+`` ``2`` ``*`` ``k_s``, ``2`` ``*`` ``nll_p`` ``+`` ``2`` ``*`` ``k_p``)``,`\
+`      BIC ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``2`` ``*`` ``nll_s`` ``+`` ``k_s`` ``*`` `[`log`](https://rdrr.io/r/base/Log.html)`(``n_obs``)``, ``2`` ``*`` ``nll_p`` ``+`` ``k_p`` ``*`` `[`log`](https://rdrr.io/r/base/Log.html)`(``n_obs``)``)``,`\
+`      same_data_rows ``=`` ``same_rows``,`\
+`      lrt_chisq ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``NA_real_``, ``lrt``)``,`\
+`      lrt_df ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``NA_real_``, ``k_p`` ``-`` ``k_s``)``,`\
+`      lrt_p ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``NA_real_``, ``stats``::`[`pchisq`](https://rdrr.io/r/stats/Chisquare.html)`(``q ``=`` ``lrt``, df ``=`` ``k_p`` ``-`` ``k_s``, lower.tail ``=`` ``FALSE``)``)``,`\
+`      stringsAsFactors ``=`` ``FALSE`\
+`    ``)`\
+`    ``coef_s`` ``<-`` ``fit_static``$``coefficients`\
+`    ``v_s`` ``<-`` ``fit_static``$``parameter_diagnostics``$``vcov`\
+`    ``b_names`` ``<-`` `[`as.vector`](https://rdrr.io/r/base/vector.html)`(`[`t`](https://rdrr.io/r/base/t.html)`(``beta_names``)``)`\
+`    ``table_b_side`` ``<-`` `[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(`\
+`      parameter ``=`` ``b_names``,`\
+`      static ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``coef_s``[``b_names``]``)``,`\
+`      static_se ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(`[`sqrt`](https://rdrr.io/r/base/MathFun.html)`(`[`diag`](https://rdrr.io/pkg/dynr/man/diag-character-method.html)`(``v_s``[``b_names``, ``b_names``]``)``)``)``,`\
+`      phase_specific ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(``coef_phase``[``b_names``]``)``,`\
+`      phase_se ``=`` `[`unname`](https://rdrr.io/r/base/unname.html)`(`[`sqrt`](https://rdrr.io/r/base/MathFun.html)`(`[`diag`](https://rdrr.io/pkg/dynr/man/diag-character-method.html)`(``v_phase``[``b_names``, ``b_names``]``)``)``)``,`\
+`      stringsAsFactors ``=`` ``FALSE`\
+`    ``)`\
+`    ``table_b_side``$``difference`` ``<-`` ``table_b_side``$``static`` ``-`` ``table_b_side``$``phase_specific`\
+`    ``table_a1_spectral`` ``<-`` `[`c`](https://rdrr.io/r/base/c.html)`(`\
+`      static ``=`` ``fit_static``$``spectral_radius_B``,`\
+`      phase_specific ``=`` ``fit_phase``$``spectral_radius_B`\
+`    ``)`\
+`  ``}`` ``else`` ``{`\
+`    ``table_a1_spectral`` ``<-`` ``NULL`\
+`  ``}`\
+\
+`  ``results`` ``<-`` `[`list`](https://rdrr.io/r/base/list.html)`(`\
+`    created ``=`` `[`Sys.time`](https://rdrr.io/r/base/Sys.time.html)`(``)``,`\
+`    settings ``=`` `[`list`](https://rdrr.io/r/base/list.html)`(`\
+`      n_draws ``=`` ``n_draws``, n_draws_used ``=`` ``n_ok``, seed ``=`` ``seed``,`\
+`      horizon ``=`` ``horizon``, level ``=`` ``level`\
+`    ``)``,`\
+`    observed ``=`` ``observed``,`\
+`    A1_model_comparison ``=`` ``table_a1``,`\
+`    A1_spectral_radius ``=`` ``table_a1_spectral``,`\
+`    A1_B_side_by_side ``=`` ``table_b_side``,`\
+`    A2_covariances ``=`` ``table_covariances``,`\
+`    A2_correlations ``=`` ``table_correlations``,`\
+`    A3_impulse_response ``=`` ``irf_band``,`\
+`    A3_impulse_response_unit ``=`` ``irf_unit_band``,`\
+`    A3_cumulative_7day_unit ``=`` ``cumulative_7_band``,`\
+`    A3_spectral_radius ``=`` ``spectral_radius_band``,`\
+`    A3_standardized_cr ``=`` ``std_cr_band``,`\
+`    A3_half_life ``=`` ``half_life_band``,`\
+`    A4_variance_components ``=`` ``variance_band``,`\
+`    A4_variance_shares ``=`` ``share_band``,`\
+`    A6_adjusted_p ``=`` ``table_adjusted`\
+`  ``)`\
+\
+`  ``output`` ``<-`` ``set_point_save_derived``(``results ``=`` ``results``, root ``=`` ``root``)`\
+`  `[`message`](https://rdrr.io/r/base/message.html)`(``"Saved: "``, ``output``, ``" ("``, ``n_ok``, ``" of "``, ``n_draws``, ``" Monte Carlo draws usable)"``)`\
+\
+`  `[`print`](https://rdrr.io/r/base/print.html)`(``table_a1``)`\
+`  `[`print`](https://rdrr.io/r/base/print.html)`(``table_adjusted``, digits ``=`` ``3``)`\
+`  `[`print`](https://rdrr.io/r/base/print.html)`(``share_band``$``estimate``, digits ``=`` ``3``)`\
+\
+`  `[`invisible`](https://rdrr.io/r/base/invisible.html)`(``results``)`\
 `}`\
 \
-`set_point_read_derived`` ``<-`` ``function``(``root`` ``=`` ``rprojroot``::`[`is_rstudio_project`](https://rprojroot.r-lib.org/reference/criteria.html)`)`` ``{`\
-`  ``out_dir`` ``<-`` `[`file.path`](https://rdrr.io/r/base/file.path.html)`(``root``$``find_file``(``".setup"``)``, ``"data-analysis"``, ``"results"``, ``"derived"``)`\
-`  ``files`` ``<-`` `[`list.files`](https://rdrr.io/r/base/list.files.html)`(``path ``=`` ``out_dir``, pattern ``=`` ``"\\.Rds$"``, full.names ``=`` ``TRUE``)`\
-`  ``answer`` ``<-`` `[`lapply`](https://rdrr.io/r/base/lapply.html)`(``X ``=`` ``files``, FUN ``=`` ``readRDS``)`\
-`  `[`names`](https://rdrr.io/r/base/names.html)`(``answer``)`` ``<-`` `[`sub`](https://rdrr.io/r/base/grep.html)`(``"\\.Rds$"``, ``""``, `[`basename`](https://rdrr.io/r/base/basename.html)`(``files``)``)`\
-`  ``answer`\
-`}`
+`data_analysis_revision_derived``(``)`\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_revision_derived``)`
+
+## Impulse-Response Figure
+
+Draws the response over the following days to a deviation of one scale
+point in the predictor, with 95% Monte Carlo bands, from the derived
+quantities.
+
+\
+`# Impulse-response figure for the EMO-2026-2640 revision (Reviewer 2, point 9).`\
+`# Reads the Monte Carlo bands written by data-analysis-006 and draws the`\
+`# next-day-onward response of the focal pairs to a one-unit deviation (one`\
+`# response category or scale point) in the predictor, with 95% Monte Carlo bands.`\
+`data_analysis_impulse_response_figure`` ``<-`` ``function``(``horizon`` ``=`` ``10L``)`` ``{`\
+`  ``root`` ``<-`` ``rprojroot``::`[`is_rstudio_project`](https://rprojroot.r-lib.org/reference/criteria.html)\
+`  `[`source`](https://rdrr.io/r/base/source.html)`(``root``$``find_file``(``".setup"``, ``"data-analysis"``, ``"data-analysis-results-io.R"``)``)`\
+`  ``results`` ``<-`` ``set_point_read_derived``(``root ``=`` ``root``)`\
+`  ``unit`` ``<-`` ``results``$``A3_impulse_response_unit`\
+`  ``if`` ``(`[`is.null`](https://rdrr.io/r/base/NULL.html)`(``unit``)``)`` ``{`\
+`    `[`message`](https://rdrr.io/r/base/message.html)`(``"Skipped: no derived results (script 006)."``)`\
+`    `[`return`](https://rdrr.io/r/base/function.html)`(`[`invisible`](https://rdrr.io/r/base/invisible.html)`(``NULL``)``)`\
+`  ``}`\
+`  ``panels`` ``<-`` `[`list`](https://rdrr.io/r/base/list.html)`(`\
+`    `[`list`](https://rdrr.io/r/base/list.html)`(`\
+`      response ``=`` ``"PE10"``, shock ``=`` ``"DAILYMED_INF"``,`\
+`      title ``=`` ``"(a) Practice to positive emotions"``, ylab ``=`` ``"Positive emotions"`\
+`    ``)``,`\
+`    `[`list`](https://rdrr.io/r/base/list.html)`(`\
+`      response ``=`` ``"NE10"``, shock ``=`` ``"DAILYMED_INF"``,`\
+`      title ``=`` ``"(b) Practice to negative emotions"``, ylab ``=`` ``"Negative emotions"`\
+`    ``)``,`\
+`    `[`list`](https://rdrr.io/r/base/list.html)`(`\
+`      response ``=`` ``"DAILYMED_INF"``, shock ``=`` ``"PE10"``,`\
+`      title ``=`` ``"(c) Positive emotions to practice"``, ylab ``=`` ``"Informal practice"`\
+`    ``)``,`\
+`    `[`list`](https://rdrr.io/r/base/list.html)`(`\
+`      response ``=`` ``"PE10"``, shock ``=`` ``"NE10"``,`\
+`      title ``=`` ``"(d) Negative emotions to positive emotions"``, ylab ``=`` ``"Positive emotions"`\
+`    ``)``,`\
+`    `[`list`](https://rdrr.io/r/base/list.html)`(`\
+`      response ``=`` ``"DAILYINT"``, shock ``=`` ``"NE10"``,`\
+`      title ``=`` ``"(e) Negative emotions to social integration"``, ylab ``=`` ``"Social integration"`\
+`    ``)`\
+`  ``)`\
+`  ``output`` ``<-`` ``root``$``find_file``(``".setup"``, ``"latex"``, ``"figures"``, ``"pdf"``)`\
+`  ``grDevices``::`[`pdf`](https://rdrr.io/r/grDevices/pdf.html)`(`\
+`    file ``=`` `[`file.path`](https://rdrr.io/r/base/file.path.html)`(``output``, ``"emotion-impulse-response.pdf"``)``,`\
+`    width ``=`` ``7.5``,`\
+`    height ``=`` ``4.6`\
+`  ``)`\
+`  ``graphics``::`[`par`](https://rdrr.io/r/graphics/par.html)`(``mfrow ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``2``, ``3``)``, mar ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``3.6``, ``5.0``, ``2.6``, ``0.8``)``, mgp ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``2.3``, ``0.7``, ``0``)``)`\
+`  ``days`` ``<-`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(``horizon``)`\
+`  ``for`` ``(``panel`` ``in`` ``panels``)`` ``{`\
+`    ``est`` ``<-`` ``unit``$``estimate``[``days`` ``+`` ``1L``, ``panel``$``response``, ``panel``$``shock``]`\
+`    ``lo`` ``<-`` ``unit``$``lower_95``[``days`` ``+`` ``1L``, ``panel``$``response``, ``panel``$``shock``]`\
+`    ``hi`` ``<-`` ``unit``$``upper_95``[``days`` ``+`` ``1L``, ``panel``$``response``, ``panel``$``shock``]`\
+`    ``graphics``::`[`plot`](https://rdrr.io/r/graphics/plot.default.html)`(`\
+`      x ``=`` ``days``, y ``=`` ``est``, type ``=`` ``"n"``, ylim ``=`` `[`range`](https://rdrr.io/r/base/range.html)`(`[`c`](https://rdrr.io/r/base/c.html)`(``lo``, ``hi``, ``0``)``)``,`\
+`      xlab ``=`` ``"Days after the deviation"``, ylab ``=`` ``"Response (outcome units)"``,`\
+`      main ``=`` ``panel``$``title``, cex.main ``=`` ``0.75``, las ``=`` ``1`\
+`    ``)`\
+`    ``graphics``::`[`polygon`](https://rdrr.io/r/graphics/polygon.html)`(`\
+`      x ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``days``, `[`rev`](https://rdrr.io/r/base/rev.html)`(``days``)``)``, y ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``lo``, `[`rev`](https://rdrr.io/r/base/rev.html)`(``hi``)``)``,`\
+`      col ``=`` ``grDevices``::`[`grey`](https://rdrr.io/r/grDevices/gray.html)`(``0.85``)``, border ``=`` ``NA`\
+`    ``)`\
+`    ``graphics``::`[`abline`](https://rdrr.io/r/graphics/abline.html)`(``h ``=`` ``0``, lty ``=`` ``2``, col ``=`` ``"grey40"``)`\
+`    ``graphics``::`[`lines`](https://rdrr.io/r/graphics/lines.html)`(``x ``=`` ``days``, y ``=`` ``est``, lwd ``=`` ``2``)`\
+`  ``}`\
+`  ``graphics``::`[`plot.new`](https://rdrr.io/r/graphics/frame.html)`(``)`\
+`  ``graphics``::`[`text`](https://rdrr.io/r/graphics/text.html)`(`\
+`    x ``=`` ``0.5``, y ``=`` ``0.5``, cex ``=`` ``0.8``,`\
+`    labels ``=`` `[`paste`](https://rdrr.io/r/base/paste.html)`(`\
+`      ``"Lines: estimated response to a one-unit\ndeviation at day 0 in the predictor."``,`\
+`      ``"Gray bands: 95% Monte Carlo\nintervals (10,000 draws)."``,`\
+`      sep ``=`` ``"\n"`\
+`    ``)`\
+`  ``)`\
+`  ``grDevices``::`[`dev.off`](https://rdrr.io/r/grDevices/dev.html)`(``)`\
+`  `[`invisible`](https://rdrr.io/r/base/invisible.html)`(``NULL``)`\
+`}`\
+`data_analysis_impulse_response_figure``(``)`\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_impulse_response_figure``)`
+
+## Supplemental Tables
+
+Writes the tables of the supplement from the derived quantities.
+
+\
+`# LaTeX table fragments for the supplement of the EMO-2026-2640 revision.`\
+`# Reads the derived quantities (script 006; skips without them) and writes`\
+`# .setup/data-analysis/results/derived/supplement-tables.tex,`\
+`# a fragment outside .setup/latex/ (make latex compiles every .tex there).`\
+`data_analysis_supplement_tables`` ``<-`` ``function``(``)`` ``{`\
+`  ``root`` ``<-`` ``rprojroot``::`[`is_rstudio_project`](https://rprojroot.r-lib.org/reference/criteria.html)\
+`  `[`source`](https://rdrr.io/r/base/source.html)`(``root``$``find_file``(``".setup"``, ``"data-analysis"``, ``"data-analysis-results-io.R"``)``)`\
+`  ``r`` ``<-`` ``set_point_read_derived``(``root ``=`` ``root``)`\
+`  ``if`` ``(`[`is.null`](https://rdrr.io/r/base/NULL.html)`(``r``$``A6_adjusted_p``)``)`` ``{`\
+`    `[`message`](https://rdrr.io/r/base/message.html)`(``"Skipped: no derived results (script 006)."``)`\
+`    `[`return`](https://rdrr.io/r/base/function.html)`(`[`invisible`](https://rdrr.io/r/base/invisible.html)`(``NULL``)``)`\
+`  ``}`\
+`  ``labels`` ``<-`` `[`c`](https://rdrr.io/r/base/c.html)`(``PE10 ``=`` ``"PE"``, NE10 ``=`` ``"NE"``, DAILYMED_INF ``=`` ``"IMP"``, DAILYINT ``=`` ``"SI"``)`\
+`  ``f3`` ``<-`` ``function``(``x``)`` ``{`\
+`    ``out`` ``<-`` `[`sprintf`](https://rdrr.io/r/base/sprintf.html)`(``"%.3f"``, ``x``)`\
+`    ``out`` ``<-`` `[`sub`](https://rdrr.io/r/base/grep.html)`(``"^(-?)0\\."``, ``"\\1."``, ``out``)`\
+`    `[`sub`](https://rdrr.io/r/base/grep.html)`(``"^-"``, ``"$-$"``, ``out``)`\
+`  ``}`\
+`  ``s3`` ``<-`` ``function``(``x``)`` ``{`\
+`    `[`sub`](https://rdrr.io/r/base/grep.html)`(``"^0\\."``, ``"."``, `[`sprintf`](https://rdrr.io/r/base/sprintf.html)`(``"%.3f"``, ``x``)``)`\
+`  ``}`\
+`  ``f2`` ``<-`` ``function``(``x``)`` ``{`\
+`    `[`sub`](https://rdrr.io/r/base/grep.html)`(``"^-"``, ``"$-$"``, `[`sprintf`](https://rdrr.io/r/base/sprintf.html)`(``"%.2f"``, ``x``)``)`\
+`  ``}`\
+`  ``f1`` ``<-`` ``function``(``x``)`` ``{`\
+`    `[`sprintf`](https://rdrr.io/r/base/sprintf.html)`(``"%.1f"``, ``x``)`\
+`  ``}`\
+`  ``fp`` ``<-`` ``function``(``p``)`` ``{`\
+`    `[`vapply`](https://rdrr.io/r/base/lapply.html)`(`\
+`      X ``=`` ``p``,`\
+`      FUN ``=`` ``function``(``x``)`` ``{`\
+`        ``if`` ``(``x`` ``<`` ``1e-300``)`` ``{`\
+`          ``"$< 10^{-300}$"`\
+`        ``}`` ``else`` ``if`` ``(``x`` ``>=`` ``.001``)`` ``{`\
+`          `[`sub`](https://rdrr.io/r/base/grep.html)`(``"^0"``, ``""``, `[`sprintf`](https://rdrr.io/r/base/sprintf.html)`(``"%.3f"``, ``x``)``)`\
+`        ``}`` ``else`` ``{`\
+`          ``e`` ``<-`` `[`floor`](https://rdrr.io/r/base/Round.html)`(`[`log10`](https://rdrr.io/r/base/Log.html)`(``x``)``)`\
+`          `[`sprintf`](https://rdrr.io/r/base/sprintf.html)`(``"$%.1f \\times 10^{%d}$"``, ``x`` ``/`` ``10``^``e``, `[`as.integer`](https://rdrr.io/r/base/integer.html)`(``e``)``)`\
+`        ``}`\
+`      ``}``,`\
+`      FUN.VALUE ``=`` `[`character`](https://rdrr.io/r/base/character.html)`(``1``)`\
+`    ``)`\
+`  ``}`\
+`  ``ci`` ``<-`` ``function``(``lo``, ``hi``, ``fmt`` ``=`` ``f3``)`` ``{`\
+`    `[`paste0`](https://rdrr.io/r/base/paste.html)`(``"["``, ``fmt``(``lo``)``, ``", "``, ``fmt``(``hi``)``, ``"]"``)`\
+`  ``}`\
+`  ``out`` ``<-`` `[`character`](https://rdrr.io/r/base/character.html)`(``0``)`\
+`  ``add`` ``<-`` ``function``(``...``)`` ``{`\
+`    ``out`` ``<<-`` `[`c`](https://rdrr.io/r/base/c.html)`(``out``, `[`paste0`](https://rdrr.io/r/base/paste.html)`(``...``)``)`\
+`  ``}`\
+`  ``header`` ``<-`` ``function``(``label``, ``caption``, ``spec``, ``columns``, ``note``)`` ``{`\
+`    ``add``(``"\\begin{table}[htbp]"``)`\
+`    ``add``(``"\\centering"``)`\
+`    ``add``(``"\\caption{"``, ``caption``, ``"}"``)`\
+`    ``add``(``"\\label{"``, ``label``, ``"}"``)`\
+`    ``add``(``"\\begin{threeparttable}"``)`\
+`    ``add``(``"\\begin{tabular}{"``, ``spec``, ``"}"``)`\
+`    ``add``(``"\\toprule"``)`\
+`    ``add``(``columns``, ``" \\\\"``)`\
+`    ``add``(``"\\midrule"``)`\
+`    ``note_text`` ``<<-`` ``note`\
+`  ``}`\
+`  ``footer`` ``<-`` ``function``(``)`` ``{`\
+`    ``add``(``"\\bottomrule"``)`\
+`    ``add``(``"\\end{tabular}"``)`\
+`    ``add``(``"\\begin{tablenotes}[para,flushleft]"``)`\
+`    ``add``(``"\\item \\textit{Note.} "``, ``note_text``)`\
+`    ``add``(``"\\end{tablenotes}"``)`\
+`    ``add``(``"\\end{threeparttable}"``)`\
+`    ``add``(``"\\end{table}"``)`\
+`    ``add``(``""``)`\
+`  ``}`\
+\
+`  ``## S1: static versus study-phase`\
+`  ``a1`` ``<-`` ``r``$``A1_model_comparison`\
+`  ``# person-days behind the BIC of script 006: BIC = 2 * nll + k * log(n)`\
+`  ``n_obs`` ``<-`` `[`round`](https://rdrr.io/r/base/Round.html)`(`[`exp`](https://rdrr.io/r/base/Log.html)`(``(``a1``$``BIC``[``2``]`` ``-`` ``2`` ``*`` ``a1``$``neg_log_likelihood``[``2``]``)`` ``/`` ``a1``$``n_parameters``[``2``]``)``)`\
+`  ``lrt_p`` ``<-`` ``if`` ``(``a1``$``lrt_p``[``2``]`` ``<`` ``.001``)`` ``"$<.001$"`` ``else`` `[`paste0`](https://rdrr.io/r/base/paste.html)`(``"$"``, ``s3``(``a1``$``lrt_p``[``2``]``)``, ``"$"``)`\
+`  ``header``(`\
+`    ``"tab:manEmotionMultipleTimescales-s-comparison"``, ``"Static Versus Study-Phase Set-Point Model"``, ``"lrrrrr"``,`\
+`    `[`paste0`](https://rdrr.io/r/base/paste.html)`(``"Model & Parameters & $-\\log L$ & AIC & BIC & $\\chi^2("``, ``a1``$``lrt_df``[``2``]``, ``")$, $p$"``)``,`\
+`    `[`paste0`](https://rdrr.io/r/base/paste.html)`(`\
+`      ``"BIC uses the "``, `[`format`](https://rdrr.io/r/base/format.html)`(``n_obs``, big.mark ``=`` ``","``)``,`\
+`      ``" person-days with at least one observed variable. The static model constrains all study-phase shifts to zero. Spectral radius of $\\boldsymbol{B}$: "``,`\
+`      ``f3``(``r``$``A1_spectral_radius``[``"static"``]``)``, ``" (static), "``, ``f3``(``r``$``A1_spectral_radius``[``"phase_specific"``]``)``, ``" (study phase)."`\
+`    ``)`\
+`  ``)`\
+`  ``add``(`\
+`    ``"Static & "``, ``a1``$``n_parameters``[``1``]``, ``" & "``, `[`format`](https://rdrr.io/r/base/format.html)`(`[`round`](https://rdrr.io/r/base/Round.html)`(``a1``$``neg_log_likelihood``[``1``]``, ``1``)``, big.mark ``=`` ``","``)``, ``" & "``,`\
+`    `[`format`](https://rdrr.io/r/base/format.html)`(`[`round`](https://rdrr.io/r/base/Round.html)`(``a1``$``AIC``[``1``]``)``, big.mark ``=`` ``","``)``, ``" & "``, `[`format`](https://rdrr.io/r/base/format.html)`(`[`round`](https://rdrr.io/r/base/Round.html)`(``a1``$``BIC``[``1``]``)``, big.mark ``=`` ``","``)``, ``" & \\\\"`\
+`  ``)`\
+`  ``add``(`\
+`    ``"Study phase & "``, ``a1``$``n_parameters``[``2``]``, ``" & "``, `[`format`](https://rdrr.io/r/base/format.html)`(`[`round`](https://rdrr.io/r/base/Round.html)`(``a1``$``neg_log_likelihood``[``2``]``, ``1``)``, big.mark ``=`` ``","``)``, ``" & "``,`\
+`    `[`format`](https://rdrr.io/r/base/format.html)`(`[`round`](https://rdrr.io/r/base/Round.html)`(``a1``$``AIC``[``2``]``)``, big.mark ``=`` ``","``)``, ``" & "``, `[`format`](https://rdrr.io/r/base/format.html)`(`[`round`](https://rdrr.io/r/base/Round.html)`(``a1``$``BIC``[``2``]``)``, big.mark ``=`` ``","``)``,`\
+`    ``" & "``, `[`format`](https://rdrr.io/r/base/format.html)`(`[`round`](https://rdrr.io/r/base/Round.html)`(``a1``$``lrt_chisq``[``2``]``, ``1``)``, big.mark ``=`` ``","``)``, ``", "``, ``lrt_p``, ``" \\\\"`\
+`  ``)`\
+`  ``footer``(``)`\
+\
+`  ``## S2: B side by side`\
+`  ``b`` ``<-`` ``r``$``A1_B_side_by_side`\
+`  ``header``(`\
+`    ``"tab:manEmotionMultipleTimescales-s-b-side"``, ``"Autoregressive and Cross-Regressive Coefficients Under the Static and Study-Phase Models"``,`\
+`    ``"lrrr"``, ``"Coefficient (outcome $\\leftarrow$ predictor) & Static (\\textit{SE}) & Study phase (\\textit{SE}) & Difference"``,`\
+`    ``"PE = positive emotions; NE = negative emotions; IMP = informal meditation practice; SI = social integration. Difference = static minus study phase."`\
+`  ``)`\
+`  ``nm`` ``<-`` `[`c`](https://rdrr.io/r/base/c.html)`(``"PE"``, ``"NE"``, ``"IMP"``, ``"SI"``)`\
+`  ``for`` ``(``i`` ``in`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(`[`nrow`](https://rdrr.io/r/base/nrow.html)`(``b``)``)``)`` ``{`\
+`    ``idx`` ``<-`` `[`as.integer`](https://rdrr.io/r/base/integer.html)`(`[`strsplit`](https://rdrr.io/r/base/strsplit.html)`(`[`sub`](https://rdrr.io/r/base/grep.html)`(``"beta_"``, ``""``, ``b``$``parameter``[``i``]``)``, ``"_"``)``[[``1``]``]``)`\
+`    ``lab`` ``<-`` `[`paste0`](https://rdrr.io/r/base/paste.html)`(``nm``[``idx``[``1``]``]``, ``" $\\leftarrow$ "``, ``nm``[``idx``[``2``]``]``, ``if`` ``(``idx``[``1``]`` ``==`` ``idx``[``2``]``)`` ``" (AR)"`` ``else`` ``""``)`\
+`    ``add``(`\
+`      ``lab``, ``" & "``, ``f3``(``b``$``static``[``i``]``)``, ``" ("``, ``s3``(``b``$``static_se``[``i``]``)``, ``") & "``,`\
+`      ``f3``(``b``$``phase_specific``[``i``]``)``, ``" ("``, ``s3``(``b``$``phase_se``[``i``]``)``, ``") & "``, ``f3``(``b``$``difference``[``i``]``)``, ``" \\\\"`\
+`    ``)`\
+`  ``}`\
+`  ``footer``(``)`\
+\
+`  ``## S3: variance components and shares`\
+`  ``vc`` ``<-`` ``r``$``A4_variance_components``$``estimate`\
+`  ``sh`` ``<-`` ``r``$``A4_variance_shares`\
+`  ``header``(`\
+`    ``"tab:manEmotionMultipleTimescales-s-variance"``, ``"Variance by Timescale"``, ``"llrrr"``,`\
+`    ``"Process & Component & Variance & Share (\\%) & 95\\% CI"``,`\
+`    ``"Between person = variance of the random set points; study phase = variance of the study-phase set point over observed person-days; daily = stationary variance of the daily deviations. The fixed measurement-error variance (.0001) is excluded. Intervals are Monte Carlo percentile intervals (10,000 draws)."`\
+`  ``)`\
+`  ``comp`` ``<-`` `[`c`](https://rdrr.io/r/base/c.html)`(``between ``=`` ``"Between person"``, study_phase ``=`` ``"Study phase"``, daily ``=`` ``"Daily"``)`\
+`  ``for`` ``(``v`` ``in`` `[`names`](https://rdrr.io/r/base/names.html)`(``labels``)``)`` ``{`\
+`    ``for`` ``(``cn`` ``in`` `[`names`](https://rdrr.io/r/base/names.html)`(``comp``)``)`` ``{`\
+`      ``add``(`\
+`        ``if`` ``(``cn`` ``==`` ``"between"``)`` ``labels``[[``v``]``]`` ``else`` ``""``, ``" & "``, ``comp``[[``cn``]``]``, ``" & "``, ``f3``(``vc``[``cn``, ``v``]``)``, ``" & "``,`\
+`        ``f1``(``100`` ``*`` ``sh``$``estimate``[``cn``, ``v``]``)``, ``" & "``, ``ci``(``100`` ``*`` ``sh``$``lower_95``[``cn``, ``v``]``, ``100`` ``*`` ``sh``$``upper_95``[``cn``, ``v``]``, ``f1``)``, ``" \\\\"`\
+`      ``)`\
+`    ``}`\
+`  ``}`\
+`  ``footer``(``)`\
+\
+`  ``## S4: Sigma_u and Psi`\
+`  ``cv`` ``<-`` ``r``$``A2_covariances`\
+`  ``cr`` ``<-`` ``r``$``A2_correlations`\
+`  ``header``(`\
+`    ``"tab:manEmotionMultipleTimescales-s-covariances"``, ``"Between-Person and Innovation Covariance Matrices"``, ``"llrrrr"``,`\
+`    ``"Matrix & Entry & Estimate & \\textit{SE} & 95\\% CI & Correlation [95\\% CI]"``,`\
+`    ``"$\\boldsymbol{\\Sigma}_{u}$ = covariance of the random pre-intervention set points; $\\boldsymbol{\\Psi}_{\\eta}$ = covariance of the daily innovations. Intervals for covariances are Wald intervals; intervals for correlations use the delta method with a Fisher $z$ transformation. PE = positive emotions; NE = negative emotions; IMP = informal meditation practice; SI = social integration."`\
+`  ``)`\
+`  ``for`` ``(``i`` ``in`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(`[`nrow`](https://rdrr.io/r/base/nrow.html)`(``cv``)``)``)`` ``{`\
+`    ``mat`` ``<-`` ``if`` ``(``cv``$``matrix``[``i``]`` ``==`` ``"Sigma_u"``)`` ``"$\\boldsymbol{\\Sigma}_{u}$"`` ``else`` ``"$\\boldsymbol{\\Psi}_{\\eta}$"`\
+`    ``entry`` ``<-`` ``if`` ``(``cv``$``row``[``i``]`` ``==`` ``cv``$``column``[``i``]``)`` `[`paste0`](https://rdrr.io/r/base/paste.html)`(``"Var("``, ``labels``[[``cv``$``row``[``i``]``]``]``, ``")"``)`` ``else`` `[`paste0`](https://rdrr.io/r/base/paste.html)`(``"Cov("``, ``labels``[[``cv``$``row``[``i``]``]``]``, ``", "``, ``labels``[[``cv``$``column``[``i``]``]``]``, ``")"``)`\
+`    ``k`` ``<-`` `[`which`](https://rdrr.io/r/base/which.html)`(``cr``$``matrix`` ``==`` ``cv``$``matrix``[``i``]`` ``&`` ``cr``$``row`` ``==`` ``cv``$``row``[``i``]`` ``&`` ``cr``$``column`` ``==`` ``cv``$``column``[``i``]``)`\
+`    ``corr`` ``<-`` ``if`` ``(`[`length`](https://rdrr.io/r/base/length.html)`(``k``)`` ``==`` ``1L``)`` `[`paste0`](https://rdrr.io/r/base/paste.html)`(``f3``(``cr``$``estimate``[``k``]``)``, ``" "``, ``ci``(``cr``$``lower_95``[``k``]``, ``cr``$``upper_95``[``k``]``)``)`` ``else`` ``""`\
+`    ``add``(`\
+`      ``if`` ``(``cv``$``row``[``i``]`` ``==`` ``cv``$``column``[``i``]`` ``&&`` ``cv``$``row``[``i``]`` ``==`` ``"PE10"``)`` ``mat`` ``else`` ``""``, ``" & "``, ``entry``, ``" & "``, ``f3``(``cv``$``estimate``[``i``]``)``, ``" & "``,`\
+`      ``s3``(``cv``$``se``[``i``]``)``, ``" & "``, ``ci``(``cv``$``lower_95``[``i``]``, ``cv``$``upper_95``[``i``]``)``, ``" & "``, ``corr``, ``" \\\\"`\
+`    ``)`\
+`  ``}`\
+`  ``footer``(``)`\
+\
+`  ``## S5: adjusted p values`\
+`  ``ap`` ``<-`` ``r``$``A6_adjusted_p`\
+`  ``header``(`\
+`    ``"tab:manEmotionMultipleTimescales-s-adjusted"``, ``"Wald $p$ Values With Benjamini--Hochberg Adjustment"``, ``"llrrrr"``,`\
+`    ``"Family & Parameter & Estimate [95\\% CI] & $z$ & $p$ & BH"``,`\
+`    ``"Wald tests. The Benjamini--Hochberg (BH) adjustment is applied within each family. Parameter labels: AR/CR coefficients are outcome $\\leftarrow$ predictor; $\\delta_{jI}$ and $\\delta_{jP}$ are the intervention-minus-pre-intervention and post-minus-pre-intervention shifts for process $j$. PE = 1, NE = 2, IMP = 3, SI = 4."`\
+`  ``)`\
+`  ``prev`` ``<-`` ``""`\
+`  ``for`` ``(``i`` ``in`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(`[`nrow`](https://rdrr.io/r/base/nrow.html)`(``ap``)``)``)`` ``{`\
+`    ``p`` ``<-`` ``ap``$``parameter``[``i``]`\
+`    ``lab`` ``<-`` ``if`` ``(`[`grepl`](https://rdrr.io/r/base/grep.html)`(``"^beta_"``, ``p``)``)`` ``{`\
+`      ``idx`` ``<-`` `[`as.integer`](https://rdrr.io/r/base/integer.html)`(`[`strsplit`](https://rdrr.io/r/base/strsplit.html)`(`[`sub`](https://rdrr.io/r/base/grep.html)`(``"beta_"``, ``""``, ``p``)``, ``"_"``)``[[``1``]``]``)`\
+`      `[`paste0`](https://rdrr.io/r/base/paste.html)`(``nm``[``idx``[``1``]``]``, ``" $\\leftarrow$ "``, ``nm``[``idx``[``2``]``]``)`\
+`    ``}`` ``else`` ``{`\
+`      ``pp`` ``<-`` `[`strsplit`](https://rdrr.io/r/base/strsplit.html)`(`[`sub`](https://rdrr.io/r/base/grep.html)`(``"delta_"``, ``""``, ``p``)``, ``"_"``)``[[``1``]``]`\
+`      `[`paste0`](https://rdrr.io/r/base/paste.html)`(``"$\\delta_{"``, ``nm``[`[`as.integer`](https://rdrr.io/r/base/integer.html)`(``pp``[``1``]``)``]``, ``","``, ``pp``[``2``]``, ``"}$"``)`\
+`    ``}`\
+`    ``add``(`\
+`      ``if`` ``(``ap``$``family``[``i``]`` ``!=`` ``prev``)`` `[`sub`](https://rdrr.io/r/base/grep.html)`(``"^Phase shifts"``, ``"Study-phase shifts"``, ``ap``$``family``[``i``]``)`` ``else`` ``""``, ``" & "``, ``lab``, ``" & "``, ``f3``(``ap``$``estimate``[``i``]``)``, ``" "``,`\
+`      ``ci``(``ap``$``lower_95``[``i``]``, ``ap``$``upper_95``[``i``]``)``, ``" & "``, ``f2``(``ap``$``z``[``i``]``)``, ``" & "``, ``fp``(``ap``$``p_exact``[``i``]``)``, ``" & "``,`\
+`      ``fp``(``ap``$``p_bh``[``i``]``)``, ``" \\\\"`\
+`    ``)`\
+`    ``prev`` ``<-`` ``ap``$``family``[``i``]`\
+`  ``}`\
+`  ``footer``(``)`\
+\
+`  `[`writeLines`](https://rdrr.io/r/base/writeLines.html)`(`\
+`    text ``=`` ``out``,`\
+`    con ``=`` `[`file.path`](https://rdrr.io/r/base/file.path.html)`(`\
+`      ``root``$``find_file``(``".setup"``)``, ``"data-analysis"``, ``"results"``, ``"derived"``,`\
+`      ``"supplement-tables.tex"`\
+`    ``)`\
+`  ``)`\
+`  `[`invisible`](https://rdrr.io/r/base/invisible.html)`(``out``)`\
+`}`\
+`data_analysis_supplement_tables``(``)`\
+[`rm`](https://rdrr.io/r/base/rm.html)`(``data_analysis_supplement_tables``)`
