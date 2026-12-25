@@ -2,21 +2,21 @@
 
 ### manEmotionMultipleTimescales
 
-- [manEmotionMultipleTimescales: Fast Fluctuations, Phase-Specific Set
+- [manEmotionMultipleTimescales: Fast Fluctuations Around Changing Set
   Points: A State-Space Model of Informal Meditation Practice, Daily
   Emotions, and Social
-  Integration](https://github.com/jeksterslab/manEmotionMultipleTimescales/articles/manEmotionMultipleTimescales.md):
+  Integration](https://jeksterslab.github.io/manEmotionMultipleTimescales/articles/manEmotionMultipleTimescales.md):
 
 ### Scripts for the Data Analysis
 
 - [Scripts for the Data
-  Analysis](https://github.com/jeksterslab/manEmotionMultipleTimescales/articles/emotion-scripts.md):
+  Analysis](https://jeksterslab.github.io/manEmotionMultipleTimescales/articles/scripts.md):
 
 ### Containers
 
-- [Containers](https://github.com/jeksterslab/manEmotionMultipleTimescales/articles/containers.md):
+- [Containers](https://jeksterslab.github.io/manEmotionMultipleTimescales/articles/containers.md):
 
 ### Session
 
 - [manEmotionMultipleTimescales:
-  Session](https://github.com/jeksterslab/manEmotionMultipleTimescales/articles/session.md):
+  Session](https://jeksterslab.github.io/manEmotionMultipleTimescales/articles/session.md):

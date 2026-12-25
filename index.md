@@ -1,18 +1,19 @@
 # manEmotionMultipleTimescales
 
-Ivan Jacob Agaloos Pesigan 2026-08-24
+Ivan Jacob Agaloos Pesigan 2026-12-25
 
 ## Description
 
-Research compendium for the manuscript Pesigan, I. J. A., et al. (In
-Preparation). Fast Fluctuations, Phase-Specific Set Points: A
-State-Space Model of Informal Meditation Practice, Daily Emotions, and
-Social Integration. <https://doi.org/10.0000/0000000000>
+Research compendium for the manuscript Pesigan, I. J. A., Fisher, Z.,
+Russell, M. A., Fredrickson, B. L., & Chow, S.-M. (In Preparation). Fast
+Fluctuations Around Changing Set Points: A State-Space Model of Informal
+Meditation Practice, Daily Emotions, and Social Integration.
+<https://doi.org/10.0000/0000000000>
 
 ## Scripts for the Data Analysis
 
 Analysis scripts are available in
-<https://jeksterslab.github.io/manEmotionMultipleTimescales/articles/emotion-scripts.html>
+<https://jeksterslab.github.io/manEmotionMultipleTimescales/articles/scripts.html>
 
 ## Containers
 
