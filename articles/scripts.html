@@ -74,29 +74,45 @@ not distributed publicly.</p>
 <h2 id="model">Model<a class="anchor" aria-label="anchor" href="#model"></a>
 </h2>
 <p>The model separates slower changes in participants’ typical levels
-from faster day-to-day deviations around those levels. For person <span class="math inline">i</span> on day <span class="math inline">t</span>,</p>
-<p><span class="math display">\begin{equation}
-  \boldsymbol{y}_{i,t} = \boldsymbol{\mu}_{i,t} + \boldsymbol{z}_{i,t} +
-\boldsymbol{e}_{i,t},
-\end{equation}</span></p>
-<p>where the study-phase set point is</p>
-<p><span class="math display">\begin{equation}
-  \boldsymbol{\mu}_{i,t} = \boldsymbol{\kappa} + \boldsymbol{u}_{i} +
-\boldsymbol{\delta}_{I} I_{i,t} + \boldsymbol{\delta}_{P} P_{i,t},
-\end{equation}</span></p>
-<p>and the daily deviations follow</p>
-<p><span class="math display">\begin{equation}
-  \boldsymbol{z}_{i,t} = \boldsymbol{B}\boldsymbol{z}_{i,t-1} +
-\boldsymbol{\varepsilon}_{i,t}.
-\end{equation}</span></p>
+from faster day-to-day deviations around those levels. For person <span class="math inline">i</span> on day <span class="math inline">t</span>,
+the study-phase set point is</p>
+<p><span class="math display">
+\boldsymbol{\mu}_{i, t}
+    =
+    \boldsymbol{\kappa} + \boldsymbol{u}_{i} + \boldsymbol{\delta}_{I}
+I_{i, t} + \boldsymbol{\delta}_{P} P_{i, t},
+</span></p>
+<p>the daily deviations around it follow</p>
+<p><span class="math display">
+\boldsymbol{z}_{i, t}
+    =
+    \boldsymbol{B} \boldsymbol{z}_{i, t - 1} +
+\boldsymbol{\varepsilon}_{i, t},
+</span></p>
+<p>and the measurement equation is</p>
+<p><span class="math display">
+\boldsymbol{y}_{i, t}
+    =
+    \boldsymbol{\mu}_{i, t} + \boldsymbol{z}_{i, t} + \boldsymbol{e}_{i,
+t},
+    \quad
+    \boldsymbol{e}_{i, t}
+    \sim \mathcal{N} \! \left( \boldsymbol{0}, \boldsymbol{\Theta}
+\right) .
+</span></p>
 <p>Here <span class="math inline">\boldsymbol{\kappa}</span> holds the
 population-average pre-intervention set points, <span class="math inline">\boldsymbol{u}_{i}</span> the stable between-person
 differences, <span class="math inline">\boldsymbol{\delta}_{I}</span>
 and <span class="math inline">\boldsymbol{\delta}_{P}</span> the shifts
 in set points during and after the training, and <span class="math inline">\boldsymbol{B}</span> the one-day autoregressive and
-cross-regressive coefficients. The static model sets both shifts to
-zero. The four variables are positive emotions, negative emotions,
-informal meditation practice, and social integration.</p>
+cross-regressive coefficients. Identity loadings connect each observed
+variable in <span class="math inline">\boldsymbol{y}_{i, t}</span> to
+its set point and its deviation, and the measurement-error covariance
+matrix <span class="math inline">\boldsymbol{\Theta}</span> is diagonal
+and fixed to <span class="math inline">10^{-4}</span> for each variable.
+The static model sets both shifts to zero. The four variables are
+positive emotions, negative emotions, informal meditation practice, and
+social integration.</p>
 </div>
 <div class="section level2">
 <h2 id="data-preparation-and-model-functions">Data Preparation and Model Functions<a class="anchor" aria-label="anchor" href="#data-preparation-and-model-functions"></a>

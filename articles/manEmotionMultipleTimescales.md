@@ -12,8 +12,8 @@ Meditation Practice, Daily Emotions, and Social Integration.
 
 ## Scripts for the Data Analysis
 
-Analysis scripts are available in
-<https://jeksterslab.github.io/manEmotionMultipleTimescales/articles/scripts.html>
+Analysis scripts are available in [Scripts for the Data
+Analysis](https://jeksterslab.github.io/manEmotionMultipleTimescales/articles/scripts.html).
 
 ## Containers
 

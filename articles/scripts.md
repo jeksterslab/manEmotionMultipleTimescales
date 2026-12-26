@@ -9,29 +9,33 @@ distributed publicly.
 
 The model separates slower changes in participants’ typical levels from
 faster day-to-day deviations around those levels. For person i on day t,
+the study-phase set point is
 
-\begin{equation} \boldsymbol{y}\_{i,t} = \boldsymbol{\mu}\_{i,t} +
-\boldsymbol{z}\_{i,t} + \boldsymbol{e}\_{i,t}, \end{equation}
+\boldsymbol{\mu}\_{i, t} = \boldsymbol{\kappa} + \boldsymbol{u}\_{i} +
+\boldsymbol{\delta}\_{I} I\_{i, t} + \boldsymbol{\delta}\_{P} P\_{i, t},
 
-where the study-phase set point is
+the daily deviations around it follow
 
-\begin{equation} \boldsymbol{\mu}\_{i,t} = \boldsymbol{\kappa} +
-\boldsymbol{u}\_{i} + \boldsymbol{\delta}\_{I} I\_{i,t} +
-\boldsymbol{\delta}\_{P} P\_{i,t}, \end{equation}
+\boldsymbol{z}\_{i, t} = \boldsymbol{B} \boldsymbol{z}\_{i, t - 1} +
+\boldsymbol{\varepsilon}\_{i, t},
 
-and the daily deviations follow
+and the measurement equation is
 
-\begin{equation} \boldsymbol{z}\_{i,t} =
-\boldsymbol{B}\boldsymbol{z}\_{i,t-1} + \boldsymbol{\varepsilon}\_{i,t}.
-\end{equation}
+\boldsymbol{y}\_{i, t} = \boldsymbol{\mu}\_{i, t} + \boldsymbol{z}\_{i,
+t} + \boldsymbol{e}\_{i, t}, \quad \boldsymbol{e}\_{i, t} \sim
+\mathcal{N} \\! \left( \boldsymbol{0}, \boldsymbol{\Theta} \right) .
 
 Here \boldsymbol{\kappa} holds the population-average pre-intervention
 set points, \boldsymbol{u}\_{i} the stable between-person differences,
 \boldsymbol{\delta}\_{I} and \boldsymbol{\delta}\_{P} the shifts in set
 points during and after the training, and \boldsymbol{B} the one-day
-autoregressive and cross-regressive coefficients. The static model sets
-both shifts to zero. The four variables are positive emotions, negative
-emotions, informal meditation practice, and social integration.
+autoregressive and cross-regressive coefficients. Identity loadings
+connect each observed variable in \boldsymbol{y}\_{i, t} to its set
+point and its deviation, and the measurement-error covariance matrix
+\boldsymbol{\Theta} is diagonal and fixed to 10^{-4} for each variable.
+The static model sets both shifts to zero. The four variables are
+positive emotions, negative emotions, informal meditation practice, and
+social integration.
 
 ## Data Preparation and Model Functions
 
