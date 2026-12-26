@@ -4,9 +4,10 @@
 # share repository (.setup/repo/share-github.md) and its Overleaf project.
 # Run it on the host, in the project, where SSH keys work:
 #   bash .setup/scripts/share.sh <image> <stem> [share|noword|pull|done]
-# share (default): make share FILE=<stem> (LatexClean, the Word copy and its
-#   PDF in <stem>/word/, commit), then push; then click "Pull GitHub changes
-#   into Overleaf" in the share project. noword: the same, without word/.
+# share (default): make share FILE=<stem> (LatexClean, the PDFs in
+#   <stem>/pdf/, the Word copy in <stem>/word/, commit), then push; then
+#   click "Pull GitHub changes into Overleaf" in the share project.
+#   noword: the same, without word/ (the PDFs are always shared).
 # pull: after "Push Overleaf changes to GitHub", make sharepull FILE=<stem>
 #   (the edits in .setup/latex/clean/<stem>-incoming/).
 # done: after the edits are ported, make sharepull FILE=<stem> DONE=TRUE.
