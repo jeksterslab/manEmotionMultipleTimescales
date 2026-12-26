@@ -1,7 +1,7 @@
 manEmotionMultipleTimescales
 ================
 Ivan Jacob Agaloos Pesigan
-2026-12-26
+2026-12-26 16:19:10
 
 <!-- README.md is generated from .setup/readme/README.Rmd. Please edit that file -->
 
@@ -22,8 +22,8 @@ Meditation Practice, Daily Emotions, and Social Integration.
 
 ## Scripts for the Data Analysis
 
-Analysis scripts are available in
-<https://jeksterslab.github.io/manEmotionMultipleTimescales/articles/scripts.html>
+Analysis scripts are available in [Scripts for the Data
+Analysis](https://jeksterslab.github.io/manEmotionMultipleTimescales/articles/scripts.html).
 
 ## Containers
 

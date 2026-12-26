@@ -21,6 +21,9 @@
 # index.md here does not know (no row with the commit, none with its log and
 # summary), so the folder never had the file. Never: a file Verify() skips or
 # make writes, or one that the log of a pending push here names.
+# The user's to-do list: when .setup/todo/todo.txt here is still the placeholder
+# that AI() writes (the one line "TODO") and the pushed one is not, the pushed
+# one is copied ("1 to-do list"). Agents never edit .setup/todo/; the pull may.
 # The rows of the pushed index.md that index.md here lacks are merged into it
 # ("3 rows of index.md"): no row here is dropped or changed (a pending row
 # stays), and the file is not named as changed on both sides.
@@ -103,6 +106,7 @@ copied=0
 behind=0
 restored=0
 merged=0
+todo=0
 kept=()
 # the pushed files that are missing here, the sends that files were restored
 # from, and what the row of such a send says
@@ -222,7 +226,9 @@ skipped() {
   local f="$1"
   if [[ "${f}" =~ ${skip} ]]; then
     return 0
-  elif [[ "${f}" == .setup/scripts/* && "${f}" != .setup/scripts/project.R ]]; then
+  elif [[ "${f}" == .setup/scripts/* && "${f}" != .setup/scripts/project.R &&
+    "${f}" != .setup/scripts/rproject.lock ]]; then
+    # make writes the scripts; project.R and the lock are compared and sent
     return 0
   elif [[ "${f//secretscan/}" == *secrets* ]]; then
     return 0
@@ -573,6 +579,26 @@ merge_index() {
   mv "${index}.tmp" "${index}"
 }
 
+# the user's to-do list, pushed from GitHub or Overleaf, over the placeholder
+# of AI() (the one line "TODO"): the list here was never written
+placeholder() {
+  local f=".setup/todo/todo.txt"
+  [[ -f "${path}/${f}" && ! -L "${path}/${f}" && -f "${private}/${f}" ]] ||
+    return 0
+  [[ "$(tr -d '[:space:]' < "${path}/${f}")" == "TODO" ]] || return 0
+  ! cmp -s "${private}/${f}" "${path}/${f}" || return 0
+  cp -p "${private}/${f}" "${path}/${f}" || return 0
+  copied=$((copied + 1))
+  todo=1
+  echo "placeholder ${f}" >> "${log_file}"
+  # no longer a file changed on both sides
+  local i rest=()
+  for i in ${kept[@]+"${kept[@]}"}; do
+    [[ "${i}" == "${f}" ]] || rest+=("${i}")
+  done
+  kept=(${rest[@]+"${rest[@]}"})
+}
+
 pulled=0
 if [[ -n "${before}" && "${before}" != "${after}" ]] &&
   git -C "${private}" merge-base --is-ancestor "${before}" "${after}"; then
@@ -581,6 +607,7 @@ if [[ -n "${before}" && "${before}" != "${after}" ]] &&
 fi
 stale
 restore
+placeholder
 merge_index
 if [[ -n "${sent}" ]]; then
   while read -r sha; do
@@ -588,13 +615,14 @@ if [[ -n "${sent}" ]]; then
   done <<< "${sent}"
 fi
 
-if [[ ${pulled} -eq 1 || $((behind + restored + merged)) -gt 0 ]]; then
+if [[ ${pulled} -eq 1 || $((behind + restored + merged + todo)) -gt 0 ]]; then
   row="O2G: ${commits} commits, ${copied} files"
   [[ ${commits} -ne 1 ]] || row="${row/commits/commit}"
   [[ ${copied} -ne 1 ]] || row="${row/files/file}"
   note=""
   [[ ${behind} -eq 0 ]] || note="${behind} behind an earlier push"
   [[ ${restored} -eq 0 ]] || note="${note:+${note}, }${restored} restored"
+  [[ ${todo} -eq 0 ]] || note="${note:+${note}, }1 to-do list"
   if [[ ${merged} -eq 1 ]]; then
     note="${note:+${note}, }1 row of index.md"
   elif [[ ${merged} -gt 1 ]]; then

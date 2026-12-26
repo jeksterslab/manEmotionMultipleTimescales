@@ -1,17 +1,17 @@
-## ---- test-manEmotionMultipleTimescales
+## ---- test-manEmotionMultipleTimescales-setup
 lapply(
   X = 1,
   FUN = function(i,
                  text) {
     message(text)
     testthat::test_that(
-      text,
-      {
+      desc = text,
+      code = {
         testthat::expect_true(
-          TRUE
+          object = TRUE
         )
       }
     )
   },
-  text = "test-manEmotionMultipleTimescales"
+  text = "test-manEmotionMultipleTimescales-setup"
 )
