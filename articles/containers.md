@@ -16,7 +16,7 @@ To build the Apptainer/Singularity image file
 (`manemotionmultipletimescales.sif`), run the following.
 
 ``` bash
-apptainer pull manemotionmultipletimescales.sif docker://ijapesigan/manemotionmultipletimescales@sha256:136462bec3bf4f88450c15f66bd8794df75111146f2fac9cde65d2b7f5ee763b
+apptainer pull manemotionmultipletimescales.sif docker://ijapesigan/manemotionmultipletimescales@sha256:e7ce715686ab14df51fcf449993bdfbcd876b47d38beb4d65e4f15888c5f4da2
 ```
 
 ## RStudio IDE Docker Container
@@ -32,7 +32,7 @@ IDE.
 To launch `Rstudio Server`, run the following.
 
 ``` bash
-docker run --rm -ti -e PASSWORD=yourpassword -p 127.0.0.1:8787:8787 ijapesigan/manemotionmultipletimescales@sha256:136462bec3bf4f88450c15f66bd8794df75111146f2fac9cde65d2b7f5ee763b
+docker run --rm -ti -e PASSWORD=yourpassword -p 127.0.0.1:8787:8787 ijapesigan/manemotionmultipletimescales@sha256:e7ce715686ab14df51fcf449993bdfbcd876b47d38beb4d65e4f15888c5f4da2
 ```
 
 Open `http://localhost:8787` on your web browser to launch

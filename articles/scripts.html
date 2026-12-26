@@ -144,7 +144,7 @@ values, the Hessian, and the diagnostics.</p>
 <span><span class="co">## Run from the project root so rprojroot can locate .setup/data-private/daily.Rds.</span></span>
 <span><span class="co">##</span></span>
 <span><span class="co">## Results are saved in small files by kind under .setup/data-analysis/results/&lt;model&gt;/</span></span>
-<span><span class="co">## (see data-analysis-results-io.R and .setup/ai/specs/2026-11-13-modular-results.md).</span></span>
+<span><span class="co">## (see data-analysis-results-io.R).</span></span>
 <span><span class="co">## ---------------------------------------------------------------------------</span></span>
 <span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/source.html" class="external-link">source</a></span><span class="op">(</span></span>
@@ -2100,8 +2100,7 @@ cross-regressive paths. The Monte Carlo draws use the Cholesky factor of
 the parameter covariance matrix, so a seed gives the same draws on any
 machine.</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Derived quantities for the EMO-2026-2640 revision (A1-A6 in</span></span>
-<span><span class="co"># .setup/ai/specs/2026-11-13-emo-revision-final-plan.md).</span></span>
+<code class="sourceCode R"><span><span class="co"># Derived quantities for the revision (A1-A6).</span></span>
 <span><span class="co">#</span></span>
 <span><span class="co"># This script does NOT fit models. It reads the saved fits written by scripts</span></span>
 <span><span class="co"># 001 (static) and 003 (phase-specific) from .setup/data-analysis/results/</span></span>
@@ -2519,7 +2518,7 @@ machine.</p>
 scale point in the predictor, with 95% Monte Carlo bands, from the
 derived quantities.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Impulse-response figure for the EMO-2026-2640 revision (Reviewer 2, point 9).</span></span>
+<code class="sourceCode R"><span><span class="co"># Impulse-response figure for the revision.</span></span>
 <span><span class="co"># Reads the Monte Carlo bands written by data-analysis-006 and draws the</span></span>
 <span><span class="co"># next-day-onward response of the focal pairs to a one-unit deviation (one</span></span>
 <span><span class="co"># response category or scale point) in the predictor, with 95% Monte Carlo bands.</span></span>
@@ -2719,7 +2718,7 @@ derived quantities.</p>
 <span>  <span class="va">sh</span> <span class="op">&lt;-</span> <span class="va">r</span><span class="op">$</span><span class="va">A4_variance_shares</span></span>
 <span>  <span class="fu">header</span><span class="op">(</span></span>
 <span>    <span class="st">"tab:manEmotionMultipleTimescales-s-variance"</span>, <span class="st">"Variance by Timescale"</span>, <span class="st">"llrrr"</span>,</span>
-<span>    <span class="st">"Process &amp; Component &amp; Variance &amp; Share (\\%) &amp; 95\\% CI"</span>,</span>
+<span>    <span class="st">"Variable &amp; Component &amp; Variance &amp; Share (\\%) &amp; 95\\% CI"</span>,</span>
 <span>    <span class="st">"Between person = variance of the random set points; study phase = variance of the study-phase set point over observed person-days; daily = stationary variance of the daily deviations. The fixed measurement-error variance (.0001) is excluded. Intervals are Monte Carlo percentile intervals (10,000 draws)."</span></span>
 <span>  <span class="op">)</span></span>
 <span>  <span class="va">comp</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>between <span class="op">=</span> <span class="st">"Between person"</span>, study_phase <span class="op">=</span> <span class="st">"Study phase"</span>, daily <span class="op">=</span> <span class="st">"Daily"</span><span class="op">)</span></span>

@@ -79,7 +79,7 @@ and the diagnostics.
 `## Run from the project root so rprojroot can locate .setup/data-private/daily.Rds.`\
 `##`\
 `## Results are saved in small files by kind under .setup/data-analysis/results/<model>/`\
-`## (see data-analysis-results-io.R and .setup/ai/specs/2026-11-13-modular-results.md).`\
+`## (see data-analysis-results-io.R).`\
 `## ---------------------------------------------------------------------------`\
 \
 [`source`](https://rdrr.io/r/base/source.html)`(`\
@@ -2035,8 +2035,7 @@ the parameter covariance matrix, so a seed gives the same draws on any
 machine.
 
 \
-`# Derived quantities for the EMO-2026-2640 revision (A1-A6 in`\
-`# .setup/ai/specs/2026-11-13-emo-revision-final-plan.md).`\
+`# Derived quantities for the revision (A1-A6).`\
 `#`\
 `# This script does NOT fit models. It reads the saved fits written by scripts`\
 `# 001 (static) and 003 (phase-specific) from .setup/data-analysis/results/`\
@@ -2454,7 +2453,7 @@ point in the predictor, with 95% Monte Carlo bands, from the derived
 quantities.
 
 \
-`# Impulse-response figure for the EMO-2026-2640 revision (Reviewer 2, point 9).`\
+`# Impulse-response figure for the revision.`\
 `# Reads the Monte Carlo bands written by data-analysis-006 and draws the`\
 `# next-day-onward response of the focal pairs to a one-unit deviation (one`\
 `# response category or scale point) in the predictor, with 95% Monte Carlo bands.`\
@@ -2654,7 +2653,7 @@ Writes the tables of the supplement from the derived quantities.
 `  ``sh`` ``<-`` ``r``$``A4_variance_shares`\
 `  ``header``(`\
 `    ``"tab:manEmotionMultipleTimescales-s-variance"``, ``"Variance by Timescale"``, ``"llrrr"``,`\
-`    ``"Process & Component & Variance & Share (\\%) & 95\\% CI"``,`\
+`    ``"Variable & Component & Variance & Share (\\%) & 95\\% CI"``,`\
 `    ``"Between person = variance of the random set points; study phase = variance of the study-phase set point over observed person-days; daily = stationary variance of the daily deviations. The fixed measurement-error variance (.0001) is excluded. Intervals are Monte Carlo percentile intervals (10,000 draws)."`\
 `  ``)`\
 `  ``comp`` ``<-`` `[`c`](https://rdrr.io/r/base/c.html)`(``between ``=`` ``"Between person"``, study_phase ``=`` ``"Study phase"``, daily ``=`` ``"Daily"``)`\
