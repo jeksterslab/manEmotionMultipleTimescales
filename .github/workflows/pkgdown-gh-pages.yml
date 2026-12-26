@@ -46,7 +46,7 @@ jobs:
       group: pages-${{ github.event_name != 'pull_request' || github.run_id }}
     env:
       RPROJECT_SNAPSHOT: ${{ needs.image.outputs.snapshot }}
-      GITHUB_PAT: ${{ secrets.PAT }}
+      GITHUB_PAT: ${{ github.token }}
       GITHUB_ACTIONS: "true"
     permissions:
       contents: write

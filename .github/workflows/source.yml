@@ -47,7 +47,7 @@ jobs:
       image: ${{ needs.image.outputs.image }}
     env:
       RPROJECT_SNAPSHOT: ${{ needs.image.outputs.snapshot }}
-      GITHUB_PAT: ${{ secrets.PAT }}
+      GITHUB_PAT: ${{ github.token }}
       GITHUB_ACTIONS: "true"
     permissions:
       contents: write

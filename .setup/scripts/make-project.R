@@ -241,8 +241,11 @@ rproject_install <- function(ref) {
 # the rProject to install (rProject 0.0.57: lock by default): the one in
 # .setup/scripts/rproject.lock (written by make auto), locally and in GitHub
 # Actions, so that a rebuild uses the rProject that built the release;
-# make upgrade (or make project LOCK=FALSE) and a project without a lock
-# follow the current commit on GitHub
+# make upgrade (or make project LOCK=FALSE) follows the current commit on
+# GitHub; a project without a lock keeps the rProject in its .library (a
+# build does not change its tools without a request) and says when a newer
+# one exists. make upgrade also writes the new commit and version to the
+# lock, so that the next make project keeps them
 rproject_mode <- toupper(x = c(args[2], "")[1])
 # docker-* follow the latest rProject at every build (no lock)
 # the project's type (project.R)
@@ -266,11 +269,10 @@ rproject_locked <- get0(
   ifnotfound = NA_character_
 )
 if (rproject_upgrade) {
-  rproject_locked <- NA_character_
   message(
     paste0(
       "\n\nmake upgrade: rProject follows GitHub; the next make auto",
-      " records it and the running image in the lock.\n\n"
+      " records the running image in the lock.\n\n"
     )
   )
 } else if (!is.na(x = rproject_locked)) {
@@ -304,6 +306,53 @@ rproject_sha <- suppressWarnings(
     fields = "RemoteSha"
   )
 )
+rproject_installed <- function() {
+  # the version and the commit of the rProject in .library (NA: none)
+  out <- suppressWarnings(
+    expr = utils::packageDescription(
+      pkg = "rProject",
+      lib.loc = dot_library_folder,
+      fields = c("Version", "RemoteSha")
+    )
+  )
+  if (is.list(x = out)) {
+    c(
+      version = as.character(x = out[["Version"]]),
+      sha = as.character(x = out[["RemoteSha"]])
+    )
+  } else {
+    c(version = NA_character_, sha = NA_character_)
+  }
+}
+rproject_before <- rproject_installed()
+# the rProject to install: one function, so that it can be tested
+# (tests/testthat/test-rProject-make-project.R in rProject).
+#   upgrade    make upgrade, LOCK=FALSE, or a docker project
+#   locked     the commit in the lock (NA: no lock)
+#   installed  the commit in .library (NA: none, or from a local source)
+#   head       the newest commit on GitHub (NA: not reached)
+# target: the commit to have (NA: nothing is known; the caller installs the
+# default branch when .library has none). newer: a newer rProject exists
+# and is not taken.
+rproject_choose <- function(upgrade,
+                            locked,
+                            installed,
+                            head) {
+  if (upgrade) {
+    target <- ifelse(test = is.na(x = head), yes = installed, no = head)
+  } else if (!is.na(x = locked)) {
+    target <- locked
+  } else if (!is.na(x = installed)) {
+    target <- installed
+  } else {
+    target <- head
+  }
+  list(
+    target = target,
+    newer = !is.na(x = head) && !is.na(x = target) &&
+      !identical(x = target, y = head)
+  )
+}
 # the image must provide rProject's Imports at their minimum versions;
 # make project never installs them into .library
 rproject_imports <- function(ref) {
@@ -392,11 +441,13 @@ rproject_imports <- function(ref) {
   }
   unlink(x = description)
 }
-rproject_target <- ifelse(
-  test = is.na(x = rproject_locked),
-  yes = rproject_head,
-  no = rproject_locked
+rproject_choice <- rproject_choose(
+  upgrade = rproject_upgrade,
+  locked = rproject_locked,
+  installed = rproject_sha,
+  head = rproject_head
 )
+rproject_target <- rproject_choice$target
 # rProject builds itself from source: install the working copy, so that make
 # runs this rProject (its GitHub HEAD is the last public release, which may
 # not read the current project files)
@@ -450,22 +501,85 @@ if (rproject_self) {
     )
   )
 }
-if (
-  !rproject_self &&
-    !is.na(x = rproject_locked) &&
-    !is.na(x = rproject_head) &&
-    !identical(x = rproject_locked, y = rproject_head)
-) {
+if (!rproject_self && rproject_choice$newer) {
   message(
     paste0(
       "\n\nA newer rProject is on GitHub (",
       substr(x = rproject_head, start = 1, stop = 7),
-      "); the lock keeps ",
-      substr(x = rproject_locked, start = 1, stop = 7),
+      "); ",
+      ifelse(
+        test = is.na(x = rproject_locked),
+        yes = "this project keeps ",
+        no = "the lock keeps "
+      ),
+      substr(x = rproject_target, start = 1, stop = 7),
       ". make upgrade moves the project forward.\n\n"
     )
   )
 }
+rproject_after <- rproject_installed()
+# make upgrade with a lock: write the new commit and version, so that the
+# next make project keeps them (make auto records the image)
+if (
+  !rproject_self &&
+    identical(x = rproject_mode, y = "UPGRADE") &&
+    file.exists(rproject_lock) &&
+    !is.na(x = rproject_after[["sha"]]) &&
+    !identical(x = rproject_after[["sha"]], y = rproject_locked)
+) {
+  rproject_lock_lines <- readLines(con = rproject_lock, warn = FALSE)
+  rproject_lock_lines <- sub(
+    pattern = "^rproject_sha <- .*$",
+    replacement = paste0(
+      "rproject_sha <- \"",
+      rproject_after[["sha"]],
+      "\""
+    ),
+    x = rproject_lock_lines
+  )
+  rproject_lock_lines <- sub(
+    pattern = "^rproject_version <- .*$",
+    replacement = paste0(
+      "rproject_version <- \"",
+      rproject_after[["version"]],
+      "\""
+    ),
+    x = rproject_lock_lines
+  )
+  writeLines(text = rproject_lock_lines, con = rproject_lock)
+  message("\n\nmake upgrade: the lock now names this rProject.\n\n")
+}
+# one line on standard output (.sim/make.sh repeats it at the end of the
+# job): the version of rProject, and whether this run changed it
+rproject_same <- identical(x = rproject_before, y = rproject_after)
+cat(
+  paste0(
+    "rProject ",
+    ifelse(
+      test = rproject_same,
+      yes = paste0(rproject_after[["version"]], " (unchanged)"),
+      no = paste0(
+        ifelse(
+          test = is.na(x = rproject_before[["version"]]),
+          yes = "(none)",
+          no = rproject_before[["version"]]
+        ),
+        " -> ",
+        rproject_after[["version"]],
+        ifelse(
+          test = is.na(x = rproject_after[["sha"]]),
+          yes = "",
+          no = paste0(
+            " (",
+            substr(x = rproject_after[["sha"]], start = 1, stop = 7),
+            ")"
+          )
+        )
+      )
+    ),
+    "\n"
+  )
+)
 # a local build in another image than the lock's: say so (an older sif is
 # the user's to keep; the next make auto records the running one)
 rproject_image <- get0(
