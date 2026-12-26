@@ -34,7 +34,7 @@
 `#> `\
 `#> loaded via a namespace (and not attached):`\
 `#>  [1] compiler_4.6.2   rprojroot_2.1.2  cli_3.6.6.9000   tools_4.6.2     `\
-`#>  [5] otel_0.3.0       rProject_0.0.151 knitr_1.53       xfun_0.64       `\
+`#>  [5] otel_0.3.0       rProject_0.0.153 knitr_1.53       xfun_0.64       `\
 `#>  [9] rlang_1.3.0      evaluate_1.0.5`
 
 ## Packages
@@ -43,7 +43,7 @@
 `utils``::`[`installed.packages`](https://rdrr.io/r/utils/installed.packages.html)`(``)``[``, `[`c`](https://rdrr.io/r/base/c.html)`(``"Package"``, ``"Version"``)``]`\
 `#>                              Package                        Version     `\
 `#> manEmotionMultipleTimescales "manEmotionMultipleTimescales" "0.9.2"     `\
-`#> rProject                     "rProject"                     "0.0.151"   `\
+`#> rProject                     "rProject"                     "0.0.153"   `\
 `#> abind                        "abind"                        "1.4-8"     `\
 `#> Amelia                       "Amelia"                       "1.8.3"     `\
 `#> approxCTVAR                  "approxCTVAR"                  "0.1.0"     `\
@@ -465,7 +465,7 @@
     #> Core(s) per socket:                   32
     #> Socket(s):                            2
     #> Stepping:                             8
-    #> CPU(s) scaling MHz:                   88%
+    #> CPU(s) scaling MHz:                   81%
     #> CPU max MHz:                          3400.0000
     #> CPU min MHz:                          800.0000
     #> BogoMIPS:                             4200.00
@@ -502,6 +502,6 @@
 ## Memory
 
     #>                total        used        free      shared  buff/cache   available
-    #> Mem:           251Gi       102Gi        53Gi       7.5Gi       104Gi       148Gi
+    #> Mem:           251Gi       120Gi        10Gi       9.4Gi       131Gi       130Gi
     #> Swap:             0B          0B          0B
-    #> Total:         251Gi       102Gi        53Gi
+    #> Total:         251Gi       120Gi        10Gi
